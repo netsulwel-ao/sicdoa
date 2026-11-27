@@ -12,13 +12,15 @@ Parâmetros (todos opcionais, além de ?k=):
   ?s=user:7,col:2   testa apenas estas sessões
   ?all=1            testa todas as sessões (default: 4)
   ?max=N            limita o nº de sessões no modo default
-  ?rota=rh_vagas    testa apenas esta rota (todas as sessões escolhidas)
+  ?rota=rh_vagas    testa apenas esta(s) rota(s) (?rota=a,b,c)
   ?full=1           inclui o traceback completo (default: mensagem curta)
   ?criar=1          cria/apaga uma Vaga de teste e mostra o valor cru gravado
   ?obj=1            varrimento de objetos dos modelos RH
 
 Este ficheiro e a sua rota em sicdoa/urls.py devem ser REMOVIDOS após o diagnóstico.
 """
+import queue
+import threading
 import time
 import traceback
 import uuid
@@ -26,6 +28,28 @@ import uuid
 from django.http import JsonResponse
 
 _DIAG_KEY = "diag-7f4c9a21b8e3"
+
+# Tempo máximo (segundos) por rota antes de a considerar bloqueada (hang).
+_TIMEOUT_ROTA = 8
+
+
+def _com_timeout(fn, timeout):
+    """Executa fn() numa thread daemon com timeout. Devolve (tipo, valor):
+    ('ok', resultado) | ('err', (exceção, traceback_str)) | ('timeout', None)."""
+    q = queue.Queue()
+
+    def run():
+        try:
+            q.put(("ok", fn()))
+        except Exception as e:  # noqa: BLE001
+            q.put(("err", (e, traceback.format_exc())))
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    try:
+        return q.get(timeout=timeout)
+    except queue.Empty:
+        return ("timeout", None)
 
 # Rotas RH "de topo" (listagens/dashboards) que o utilizador navega.
 # Apenas rotas sem parâmetros obrigatórios no URL.
@@ -274,31 +298,43 @@ def diag_rh(request):
 
     rotas = _ROTAS
     if rota_filtro:
-        rotas = [r for r in _ROTAS if r == rota_filtro] or [rota_filtro]
+        pedidas = [r.strip() for r in rota_filtro.split(",") if r.strip()]
+        rotas = [r for r in _ROTAS if r in pedidas] or pedidas
+
+    def _executar(caminho, sess):
+        """Executa UMA rota com a sessão dada (corre numa thread própria)."""
+        from django.db import connections
+        try:
+            c = Client()
+            s = c.session
+            s.update(sess)
+            s["login_time"] = time.time()
+            s.save()
+            c.cookies[cookie_sessao] = s.session_key
+            # secure=True evita o 301 do SECURE_SSL_REDIRECT (produção).
+            return c.get(caminho, SERVER_NAME=host, secure=True).status_code
+        finally:
+            # Fecha as ligações desta thread (evita esgotar max_connections).
+            for conn in connections.all():
+                conn.close()
 
     def testar_sessao(sess):
         """Testa as rotas com uma sessão, devolvendo (ok, problemas)."""
         ok, probs = [], {}
-        c = Client()
-        s = c.session
-        s.update(sess)
-        s["login_time"] = time.time()
-        s.save()
-        c.cookies[cookie_sessao] = s.session_key
         for rota in rotas:
             try:
                 caminho = reverse(rota)
             except NoReverseMatch:
                 continue
-            try:
-                # secure=True evita o 301 do SECURE_SSL_REDIRECT (produção).
-                resp = c.get(caminho, SERVER_NAME=host, secure=True)
-                code = resp.status_code
-            except Exception as e:
-                if full:
-                    code = traceback.format_exc()
-                else:
-                    code = "%s: %s" % (type(e).__name__, e)
+            tipo, val = _com_timeout(lambda: _executar(caminho, sess), _TIMEOUT_ROTA)
+            if tipo == "timeout":
+                probs[rota] = "TIMEOUT >%ds (rota bloqueada/hang)" % _TIMEOUT_ROTA
+                continue
+            if tipo == "err":
+                exc, tb = val
+                probs[rota] = tb if full else "%s: %s" % (type(exc).__name__, exc)
+                continue
+            code = val
             if code == 200:
                 ok.append(rota)
             elif code not in (301, 302):
