@@ -347,22 +347,43 @@ def diag_rh(request):
             for conn in connections.all():
                 conn.close()
 
-    # Pré-computa (nome, caminho) das rotas de detalhe cujo PK exista.
-    detalhes = []
-    for _rota, _app, _modelo, _kwarg in _ROTAS_DETALHE:
-        if rota_filtro and _rota not in rotas:
-            continue
-        try:
-            _model = apps.get_model(_app, _modelo)
-        except LookupError:
-            continue
-        _pk = _model.objects.order_by('pk').values_list('pk', flat=True).first()
-        if _pk is None:
-            continue
-        try:
-            detalhes.append((_rota, reverse(_rota, kwargs={_kwarg: _pk})))
-        except NoReverseMatch:
-            continue
+    # Sessão -> banca (para escolher objetos de detalhe dentro do escopo).
+    def _banca_da_sessao(sess):
+        from rh.models import Banca, Colaborador
+        if sess.get("tipo_usuario") == "colaborador":
+            cid = sess.get("colaborador_id")
+            if not cid:
+                return None
+            col = Colaborador.objects.filter(pk=cid).select_related("banca").first()
+            return col.banca if col else None
+        uid = sess.get("usuario_id")
+        if uid:
+            return Banca.objects.filter(usuario_id=uid, ativa=True).first()
+        return None
+
+    # (nome, caminho) das rotas de detalhe com um objeto DENTRO da banca da sessão.
+    def _detalhes_da_sessao(sess):
+        banca = _banca_da_sessao(sess)
+        out = []
+        for nome, app, modelo, kwarg in _ROTAS_DETALHE:
+            if rota_filtro and nome not in rotas:
+                continue
+            try:
+                model = apps.get_model(app, modelo)
+            except LookupError:
+                continue
+            qs = model.objects.all()
+            campos = {f.name for f in model._meta.get_fields()}
+            if banca is not None and "banca" in campos:
+                qs = qs.filter(banca=banca)
+            obj = qs.order_by("pk").first()
+            if obj is None:
+                continue
+            try:
+                out.append((nome, reverse(nome, kwargs={kwarg: obj.pk})))
+            except NoReverseMatch:
+                continue
+        return out
 
     def testar_sessao(sess):
         """Testa as rotas com uma sessão, devolvendo (ok, problemas, codigos)."""
@@ -399,7 +420,7 @@ def diag_rh(request):
                 codigos[rota] = "NoReverseMatch"
                 continue
             _uma(rota, caminho)
-        for nome, caminho in detalhes:
+        for nome, caminho in _detalhes_da_sessao(sess):
             _uma(nome, caminho)
         return ok, probs, codigos
 
