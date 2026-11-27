@@ -245,13 +245,24 @@ def _db_info():
         cur.execute("SHOW CREATE TABLE rh_vagas")
         out["create_rh_vagas"] = cur.fetchone()[1]
         cur.execute(
-            "SELECT id, link_externo, CHAR_LENGTH(link_externo), criado_em "
+            "SELECT id, link_externo, CHAR_LENGTH(link_externo), estado, criado_em "
             "FROM rh_vagas ORDER BY id"
         )
         out["rh_vagas_rows"] = [
-            {"id": r[0], "valor": r[1], "len": r[2], "criado_em": str(r[3])}
+            {"id": r[0], "valor": r[1], "len": r[2], "estado": r[3], "criado_em": str(r[4])}
             for r in cur.fetchall()
         ]
+        try:
+            cur.execute(
+                "SELECT id, link_externo, CHAR_LENGTH(link_externo), estado "
+                "FROM vagas_institucionais ORDER BY id"
+            )
+            out["vagas_inst_rows"] = [
+                {"id": r[0], "valor": r[1], "len": r[2], "estado": r[3]}
+                for r in cur.fetchall()
+            ]
+        except Exception as e:  # noqa: BLE001
+            out["vagas_inst_rows"] = "erro: %r" % e
     return out
 
 
@@ -272,9 +283,21 @@ def _testar_criacao_vaga():
     with connection.cursor() as cur:
         cur.execute("SELECT link_externo FROM rh_vagas WHERE id=%s", [vid])
         raw = cur.fetchone()[0]
+    # Testa a página pública com o link acabado de criar (deve dar 200).
+    publico = None
+    try:
+        from django.test import Client
+        from django.urls import reverse
+        c = Client()
+        publico = c.get(
+            reverse('vaga_publica', kwargs={'link_uuid': v.link_externo}),
+            SERVER_NAME=_host(), secure=True,
+        ).status_code
+    except Exception as e:  # noqa: BLE001
+        publico = "erro: %r" % e
     with connection.cursor() as cur:
         cur.execute("DELETE FROM rh_vagas WHERE id=%s", [vid])
-    return {"id_teste": vid, "raw": raw, "len": len(raw) if raw else None}
+    return {"id_teste": vid, "raw": raw, "len": len(raw) if raw else None, "publico": publico}
 
 
 def _sessoes():
