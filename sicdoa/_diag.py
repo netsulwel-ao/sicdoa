@@ -1,0 +1,214 @@
+"""TEMPORÁRIO — diagnóstico de erros 500 nas áreas do RH.
+
+Duas vertentes:
+  1. Varrimento de TODAS as colunas UUID (as que rebentam o ORM em MySQL com
+     "badly formed hexadecimal UUID string" quando contêm valores inválidos).
+  2. Teste das principais rotas do RH com os vários perfis (utilizadores e
+     colaboradores), devolvendo os tracebacks reais das que falham.
+
+Este ficheiro e a sua rota em sicdoa/urls.py devem ser REMOVIDOS após o diagnóstico.
+"""
+import time
+import traceback
+import uuid
+
+from django.http import JsonResponse
+
+_DIAG_KEY = "diag-7f4c9a21b8e3"
+
+# Rotas RH "de topo" (listagens/dashboards) que o utilizador navega.
+# Apenas rotas sem parâmetros obrigatórios no URL.
+_ROTAS = [
+    # Banca / Filiais
+    'rh_banca', 'rh_banca_detalhe',
+    # Colaboradores
+    'rh_colaboradores', 'rh_colaborador_novo',
+    # Salários / Subsídios
+    'rh_salarios', 'rh_subsidios',
+    # Recrutamento
+    'rh_vagas', 'rh_vaga_nova',
+    # Presenças / Férias
+    'rh_presencas', 'rh_ferias',
+    # Cargos / Permissões / Avaliações
+    'rh_cargos_lista', 'gestor_permissoes', 'rh_avaliacoes',
+    # RH Institucional
+    'rh_inst_dashboard', 'rh_inst_subsidios', 'rh_inst_salarios',
+    'rh_inst_vagas', 'rh_inst_presencas', 'rh_inst_ferias', 'rh_inst_avaliacoes',
+    # Administração
+    'rh_admin_colaboradores_inst', 'rh_admin_presencas_inst',
+    'rh_admin_ferias_inst', 'rh_admin_avaliacoes_inst', 'rh_admin_salarios_inst',
+    'admin_despachantes', 'admin_bancas',
+    # Banca Central
+    'rh_banca_central', 'rh_banca_central_detalhe',
+]
+
+
+def _git_head():
+    try:
+        import os
+        import subprocess
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=base,
+            capture_output=True, text=True, timeout=15,
+        ).stdout.strip()
+    except Exception as e:
+        return "erro: %r" % e
+
+
+def _uuid_valido(valor):
+    if valor is None:
+        return True  # NULL é aceitável (campos nullable)
+    try:
+        uuid.UUID(str(valor))
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+def _scan_uuids():
+    """Varre todas as colunas UUIDField de todas as tabelas à procura de
+    valores que rebentam o ORM (dados corrompidos). Idempotente/read-only."""
+    from django.apps import apps
+    from django.db import models, connection
+
+    resultado = {}
+    for model in apps.get_models():
+        for field in model._meta.get_fields():
+            if not isinstance(field, models.UUIDField):
+                continue
+            if not getattr(field, "concrete", False):
+                continue
+            tabela = model._meta.db_table
+            coluna = field.column
+            chave = "%s.%s" % (tabela, coluna)
+            pk_col = model._meta.pk.column
+            try:
+                with connection.cursor() as cur:
+                    cur.execute('SELECT `%s`, `%s` FROM `%s`' % (pk_col, coluna, tabela))
+                    linhas = cur.fetchall()
+            except Exception as e:
+                resultado[chave] = ["erro a consultar: %r" % e]
+                continue
+            invalidos = []
+            for pk, valor in linhas:
+                if not _uuid_valido(valor):
+                    invalidos.append({"pk": pk, "valor": repr(valor)})
+            if invalidos:
+                resultado[chave] = invalidos
+    return resultado
+
+
+def _modelos_escaneados():
+    from django.apps import apps
+    from django.db import models
+    out = []
+    for model in apps.get_models():
+        for field in model._meta.get_fields():
+            if isinstance(field, models.UUIDField) and getattr(field, "concrete", False):
+                out.append("%s.%s" % (model._meta.db_table, field.column))
+    return sorted(set(out))
+
+
+def _sessoes():
+    """Lista de (rótulo, dict_de_sessão) para todos os utilizadores e colaboradores."""
+    from users.models import Usuario
+    from rh.models import Colaborador
+
+    out = []
+    for u in Usuario.objects.all()[:80]:
+        out.append(("user:%s" % u.id, {
+            "usuario_id": u.id,
+            "tipo_usuario": "usuario",
+            "usuario": {
+                "nome": getattr(u, "nome", ""),
+                "papel": getattr(u, "papel", "") or "",
+                "papel_display": getattr(u, "papel_display", "") or "",
+            },
+        }))
+    for col in Colaborador.objects.all()[:80]:
+        out.append(("col:%s" % col.id, {
+            "usuario_id": getattr(col, "usuario_id", None) or 1,
+            "colaborador_id": col.id,
+            "tipo_usuario": "colaborador",
+            "usuario": {"nome": getattr(col, "nome", ""), "papel": "Colaborador",
+                        "papel_display": "Colaborador"},
+        }))
+    return out
+
+
+def _host():
+    """Devolve um host válido em ALLOWED_HOSTS (para o test Client)."""
+    from django.conf import settings
+    hosts = [h for h in getattr(settings, "ALLOWED_HOSTS", []) if h and h != "*"]
+    return hosts[0] if hosts else "localhost"
+
+
+def diag_rh(request):
+    if request.GET.get("k") != _DIAG_KEY:
+        return JsonResponse({"ok": False}, status=404)
+
+    from django.conf import settings
+    from django.test import Client
+    from django.urls import reverse, NoReverseMatch
+
+    host = _host()
+    cookie_sessao = settings.SESSION_COOKIE_NAME
+
+    def testar_sessao(sess):
+        """Testa todas as rotas com uma sessão, devolvendo (ok, problemas)."""
+        ok, probs = [], {}
+        c = Client()
+        s = c.session
+        s.update(sess)
+        s["login_time"] = time.time()
+        s.save()
+        c.cookies[cookie_sessao] = s.session_key
+        for rota in _ROTAS:
+            try:
+                caminho = reverse(rota)
+            except NoReverseMatch:
+                continue
+            try:
+                resp = c.get(caminho, SERVER_NAME=host)
+                code = resp.status_code
+            except Exception:
+                code = traceback.format_exc()
+            if code == 200:
+                ok.append(rota)
+            elif code != 302:
+                probs[rota] = code
+        return ok, probs
+
+    todas = _sessoes()
+
+    # Filtro opcional: ?s=user:7,col:2  (testa apenas estas sessões).
+    filtro = request.GET.get("s")
+    if filtro:
+        alvo = {x.strip() for x in filtro.split(",") if x.strip()}
+        todas = [(n, s) for n, s in todas if n in alvo]
+    else:
+        # Sem filtro: limita para não sobrecarregar a produção.
+        todas = todas[:4]
+
+    problemas = {}
+    ok = {}
+    for nome_sess, sess in todas:
+        _ok, _probs = testar_sessao(sess)
+        if _ok:
+            ok[nome_sess] = _ok
+        if _probs:
+            problemas[nome_sess] = _probs
+
+    # Varrimento proativo de UUIDs corrompidos.
+    uuids_invalidos = _scan_uuids()
+
+    return JsonResponse({
+        "git_head": _git_head(),
+        "sessoes_disponiveis": [n for n, _ in _sessoes()],
+        "testadas": [n for n, _ in todas],
+        "uuids_escaneados": _modelos_escaneados(),
+        "uuids_invalidos": uuids_invalidos,
+        "problemas": problemas,
+        "ok": ok,
+    }, json_dumps_params={"indent": 2})

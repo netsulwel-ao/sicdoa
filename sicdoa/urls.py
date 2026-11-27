@@ -8,6 +8,13 @@ from users import views_session as session_views
 from rh import views_public
 from financeiro import views as financeiro_views
 
+# TEMPORÁRIO — diagnóstico das áreas do RH (remover após resolução).
+# Import protegido para nunca impedir o arranque da aplicação.
+try:
+    from sicdoa._diag import diag_rh as _diag_rh
+except Exception:
+    _diag_rh = None
+
 
 def _error500(request):
     return render(request, '500.html', status=500)
@@ -105,3 +112,7 @@ urlpatterns = [
     # Financeiro
     path('financeiro/', include('financeiro.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# TEMPORÁRIO — rota de diagnóstico (remover após resolução).
+if _diag_rh:
+    urlpatterns += [path('_diag/rh/', _diag_rh)]
