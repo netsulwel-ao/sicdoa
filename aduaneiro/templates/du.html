@@ -2260,7 +2260,7 @@ function gerarHTMLAdicao(n, dados) {
               </label>
               <input type="number" name="adicao[${n}][quantidade]" id="quantidade_${n}"
                 class="form-input" placeholder="Selecione o código pautal primeiro"
-                step="0.01" disabled value="${dados.quantidade || ''}" />
+                step="0.01" readonly value="${dados.quantidade || ''}" />
               <p class="field-hint">Ativado automaticamente quando a unidade for diferente de KG</p>
             </div>
 
