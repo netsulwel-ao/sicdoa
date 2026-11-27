@@ -124,6 +124,10 @@ def _db_info():
             "WHERE COLUMN_NAME='link_externo'"
         )
         out["colunas_link_externo"] = [list(r) for r in cur.fetchall()]
+        cur.execute("SHOW CREATE TABLE rh_vagas")
+        out["create_rh_vagas"] = cur.fetchone()[1]
+        cur.execute("SHOW TRIGGERS")
+        out["triggers"] = [list(r) for r in cur.fetchall()]
         cur.execute(
             "SELECT id, link_externo, CHAR_LENGTH(link_externo), criado_em "
             "FROM rh_vagas ORDER BY id"
@@ -133,6 +137,28 @@ def _db_info():
             for r in cur.fetchall()
         ]
     return out
+
+
+def _testar_criacao_vaga():
+    """Cria uma Vaga via ORM em produção, lê o valor cru gravado e apaga-a.
+    Prova empírica de como a aplicação grava `link_externo` em produção."""
+    from django.db import connection
+    from rh.models import Vaga, Banca
+
+    banca = Banca.objects.first()
+    if not banca:
+        return {"erro": "sem banca para testar"}
+    try:
+        v = Vaga.objects.create(banca=banca, titulo="__diag_teste__")
+    except Exception:
+        return {"erro": traceback.format_exc()}
+    vid = v.id
+    with connection.cursor() as cur:
+        cur.execute("SELECT link_externo FROM rh_vagas WHERE id=%s", [vid])
+        raw = cur.fetchone()[0]
+    with connection.cursor() as cur:
+        cur.execute("DELETE FROM rh_vagas WHERE id=%s", [vid])
+    return {"id_teste": vid, "raw": raw, "len": len(raw) if raw else None}
 
 
 def _sessoes():
@@ -234,6 +260,13 @@ def diag_rh(request):
     except Exception:
         db_info = {"erro": traceback.format_exc()}
 
+    criar = None
+    if request.GET.get("criar") == "1":
+        try:
+            criar = _testar_criacao_vaga()
+        except Exception:
+            criar = {"erro": traceback.format_exc()}
+
     return JsonResponse({
         "git_head": _git_head(),
         "sessoes_disponiveis": [n for n, _ in _sessoes()],
@@ -241,6 +274,7 @@ def diag_rh(request):
         "uuids_escaneados": _modelos_escaneados(),
         "uuids_invalidos": uuids_invalidos,
         "db_info": db_info,
+        "teste_criacao_vaga": criar,
         "problemas": problemas,
         "ok": ok,
     }, json_dumps_params={"indent": 2})
