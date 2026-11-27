@@ -85,6 +85,26 @@ _ROTAS = [
     'meu_perfil',
 ]
 
+# Rotas de detalhe (exigem um PK no URL). O diag descobre o primeiro objeto de
+# cada modelo e constrói o URL. Formato: (rota, app, modelo, nome_do_kwarg).
+_ROTAS_DETALHE = [
+    ('rh_colaborador_detalhe', 'rh', 'Colaborador', 'pk'),
+    ('rh_colaborador_editar', 'rh', 'Colaborador', 'pk'),
+    ('rh_vaga_editar', 'rh', 'Vaga', 'pk'),
+    ('rh_candidaturas', 'rh', 'Vaga', 'vaga_pk'),
+    ('rh_candidatura_detalhe', 'rh', 'Candidatura', 'pk'),
+    ('rh_integracao_detalhe', 'rh', 'PlanoIntegracao', 'pk'),
+    ('rh_avaliacao_detalhe', 'rh', 'Avaliacao', 'col_pk'),
+    ('rh_salario_detalhe', 'rh', 'ProcessamentoSalarial', 'pk'),
+    ('rh_filial_detalhe', 'rh', 'FilialBanca', 'pk'),
+    ('admin_banca_detalhe', 'rh', 'Banca', 'banca_id'),
+    ('admin_despachante_detalhe', 'users', 'Usuario', 'usuario_id'),
+    ('rh_inst_vaga_editar', 'users', 'VagaInstitucional', 'pk'),
+    ('rh_inst_candidaturas', 'users', 'VagaInstitucional', 'vaga_pk'),
+    ('rh_inst_candidatura_detalhe', 'users', 'CandidaturaInstitucional', 'pk'),
+    ('rh_inst_salario_detalhe', 'users', 'ProcessamentoSalarialInstitucional', 'pk'),
+]
+
 # Modelos do RH cujo str()/render pode rebentar com dados corrompidos.
 _MODELOS_RH = [
     'Banca', 'FilialBanca', 'BancaCentral', 'CargoBanca', 'GestorFilial',
@@ -295,6 +315,7 @@ def diag_rh(request):
     if request.GET.get("k") != _DIAG_KEY:
         return JsonResponse({"ok": False}, status=404)
 
+    from django.apps import apps
     from django.conf import settings
     from django.test import Client
     from django.urls import reverse, NoReverseMatch
@@ -326,37 +347,60 @@ def diag_rh(request):
             for conn in connections.all():
                 conn.close()
 
+    # Pré-computa (nome, caminho) das rotas de detalhe cujo PK exista.
+    detalhes = []
+    for _rota, _app, _modelo, _kwarg in _ROTAS_DETALHE:
+        if rota_filtro and _rota not in rotas:
+            continue
+        try:
+            _model = apps.get_model(_app, _modelo)
+        except LookupError:
+            continue
+        _pk = _model.objects.order_by('pk').values_list('pk', flat=True).first()
+        if _pk is None:
+            continue
+        try:
+            detalhes.append((_rota, reverse(_rota, kwargs={_kwarg: _pk})))
+        except NoReverseMatch:
+            continue
+
     def testar_sessao(sess):
         """Testa as rotas com uma sessão, devolvendo (ok, problemas, codigos)."""
         ok, probs, codigos = [], {}, {}
         inicio = time.time()
-        for rota in rotas:
+
+        def _uma(nome, caminho):
             if time.time() - inicio > _ORCAMENTO_TOTAL:
-                probs[rota] = "SKIP (prazo total de %ds excedido)" % _ORCAMENTO_TOTAL
-                continue
+                probs[nome] = "SKIP (prazo total de %ds excedido)" % _ORCAMENTO_TOTAL
+                return
+            tipo, val = _com_timeout(lambda: _executar(caminho, sess), _TIMEOUT_ROTA)
+            if tipo == "timeout":
+                probs[nome] = "TIMEOUT >%ds (rota bloqueada/hang)" % _TIMEOUT_ROTA
+                codigos[nome] = "TIMEOUT"
+                return
+            if tipo == "err":
+                exc, tb = val
+                probs[nome] = tb if full else "%s: %s" % (type(exc).__name__, exc)
+                codigos[nome] = "EXC"
+                return
+            code = val
+            codigos[nome] = code
+            if code == 200:
+                ok.append(nome)
+            elif code in (301, 302, 303, 307, 308):
+                probs[nome] = "REDIR %s" % code
+            else:
+                probs[nome] = code
+
+        for rota in rotas:
             try:
                 caminho = reverse(rota)
             except NoReverseMatch:
                 codigos[rota] = "NoReverseMatch"
                 continue
-            tipo, val = _com_timeout(lambda: _executar(caminho, sess), _TIMEOUT_ROTA)
-            if tipo == "timeout":
-                probs[rota] = "TIMEOUT >%ds (rota bloqueada/hang)" % _TIMEOUT_ROTA
-                codigos[rota] = "TIMEOUT"
-                continue
-            if tipo == "err":
-                exc, tb = val
-                probs[rota] = tb if full else "%s: %s" % (type(exc).__name__, exc)
-                codigos[rota] = "EXC"
-                continue
-            code = val
-            codigos[rota] = code
-            if code == 200:
-                ok.append(rota)
-            elif code in (301, 302, 303, 307, 308):
-                probs[rota] = "REDIR %s" % code
-            else:
-                probs[rota] = code
+            _uma(rota, caminho)
+        for nome, caminho in detalhes:
+            _uma(nome, caminho)
         return ok, probs, codigos
 
     todas = _sessoes()
