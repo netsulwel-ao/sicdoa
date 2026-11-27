@@ -110,6 +110,31 @@ def _modelos_escaneados():
     return sorted(set(out))
 
 
+def _db_info():
+    """Informação da BD relevante: sql_mode, tipo das colunas UUID e dump
+    raw das vagas (para perceber a origem dos valores corrompidos)."""
+    from django.db import connection
+    out = {}
+    with connection.cursor() as cur:
+        cur.execute("SELECT @@sql_mode")
+        out["sql_mode"] = cur.fetchone()[0]
+        cur.execute(
+            "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, CHARACTER_MAXIMUM_LENGTH "
+            "FROM information_schema.COLUMNS "
+            "WHERE COLUMN_NAME='link_externo'"
+        )
+        out["colunas_link_externo"] = [list(r) for r in cur.fetchall()]
+        cur.execute(
+            "SELECT id, link_externo, CHAR_LENGTH(link_externo), criado_em "
+            "FROM rh_vagas ORDER BY id"
+        )
+        out["rh_vagas_rows"] = [
+            {"id": r[0], "valor": r[1], "len": r[2], "criado_em": str(r[3])}
+            for r in cur.fetchall()
+        ]
+    return out
+
+
 def _sessoes():
     """Lista de (rótulo, dict_de_sessão) para todos os utilizadores e colaboradores."""
     from users.models import Usuario
@@ -204,12 +229,18 @@ def diag_rh(request):
     # Varrimento proativo de UUIDs corrompidos.
     uuids_invalidos = _scan_uuids()
 
+    try:
+        db_info = _db_info()
+    except Exception:
+        db_info = {"erro": traceback.format_exc()}
+
     return JsonResponse({
         "git_head": _git_head(),
         "sessoes_disponiveis": [n for n, _ in _sessoes()],
         "testadas": [n for n, _ in todas],
         "uuids_escaneados": _modelos_escaneados(),
         "uuids_invalidos": uuids_invalidos,
+        "db_info": db_info,
         "problemas": problemas,
         "ok": ok,
     }, json_dumps_params={"indent": 2})
