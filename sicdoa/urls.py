@@ -8,13 +8,6 @@ from users import views_session as session_views
 from rh import views_public
 from financeiro import views as financeiro_views
 
-# TEMPORÁRIO — diagnóstico do 500 em /rh/recrutamento/ (remover após resolução).
-# Import protegido para nunca impedir o arranque da aplicação.
-try:
-    from sicdoa._diag import diag_recrutamento as _diag_recrutamento
-except Exception:
-    _diag_recrutamento = None
-
 
 def _error500(request):
     return render(request, '500.html', status=500)
@@ -112,7 +105,3 @@ urlpatterns = [
     # Financeiro
     path('financeiro/', include('financeiro.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-# TEMPORÁRIO — rota de diagnóstico (remover após resolução do 500).
-if _diag_recrutamento:
-    urlpatterns += [path('_diag/recrutamento/', _diag_recrutamento)]
