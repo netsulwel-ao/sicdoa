@@ -22,6 +22,10 @@ jobs:
             git reset --hard origin/main
             source venv/bin/activate
             pip install -r requirements-prod.txt
+            # ATENÇÃO: migrações geradas aqui NÃO são versionadas. O "git reset --hard"
+            # no início do deploy seguinte apaga estes ficheiros, podendo causar
+            # InconsistentMigrationHistory. Ideal: correr "makemigrations" localmente e commitar.
+            python manage.py makemigrations --noinput
             python manage.py migrate --noinput
             python manage.py recalcular_requisicoes || true
             python manage.py recalcular_facturas || true
