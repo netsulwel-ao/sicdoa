@@ -4,6 +4,8 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from utils.fields import HexUUIDField
+
 
 class Usuario(models.Model):
     PAPEIS = [
@@ -533,7 +535,7 @@ class VagaInstitucional(models.Model):
     descricao = models.TextField(blank=True, default='')
     requisitos = models.TextField(blank=True, default='')
     estado = models.CharField(max_length=20, choices=ESTADOS, default='Aberta', db_index=True)
-    link_externo = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    link_externo = HexUUIDField(default=uuid.uuid4, unique=True, editable=False)
     vagas_numero = models.PositiveIntegerField(default=1, verbose_name='Nº de Vagas')
     salario_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     salario_max = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)

@@ -10,6 +10,7 @@ from governanca.utils import (
     validate_date_range,
     validate_no_overlap,
 )
+from utils.fields import HexUUIDField
 
 
 # ─── CargoBanca (cargos/perfis criados pelo despachante para os seus colaboradores) ──
@@ -574,7 +575,7 @@ class Vaga(models.Model):
     salario_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     salario_max = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     vagas_numero = models.PositiveSmallIntegerField(default=1)
-    link_externo = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    link_externo = HexUUIDField(default=uuid.uuid4, unique=True, editable=False)
     estado      = models.CharField(max_length=15, choices=ESTADOS, default='Aberta')
     data_abertura = models.DateField(auto_now_add=True)
     data_encerramento = models.DateField(null=True, blank=True)
