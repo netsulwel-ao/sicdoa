@@ -1512,6 +1512,228 @@ def du_download_pdf(request, du_uuid):
         return HttpResponse('Erro ao gerar PDF.', status=500)
 
 
+# ─── DU — Download JSON / TXT ────────────────────────────────────────────────
+
+def _du_export_payload(du):
+    """Constrói um dicionário serializável (JSON) com os dados da DU."""
+    dados = du.get_dados() or {}
+
+    def _dec(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _iso(dt):
+        return dt.isoformat() if dt else None
+
+    return {
+        'numero_du':        du.numero_du or '',
+        'codigo_processo':  du.codigo_processo or '',
+        'du_uuid':          du.du_uuid or '',
+        'status':           du.status,
+        'regime_aduaneiro': du.regime_aduaneiro or '',
+        'ref_despachante':  du.ref_despachante or '',
+        'declarante': {
+            'nif':      du.nif_declarante or '',
+            'nome':     du.nome_declarante or '',
+            'endereco': du.endereco_declarante or '',
+        },
+        'exportador_nome':   du.exportador_nome or '',
+        'destinatario_nome': du.destinatario_nome or '',
+        'pais_origem':       du.pais_origem or '',
+        'porto_embarque':    du.porto_embarque or '',
+        'porto_desembarque': du.porto_desembarque or '',
+        'meio_transporte':   du.meio_transporte or '',
+        'nome_banco':        du.nome_banco or '',
+        'termo_pagamento':   du.termo_pagamento or '',
+        'pesos': {
+            'quantidade':   du.quantidade or 0,
+            'peso_bruto':   _dec(du.peso_bruto),
+            'peso_liquido': _dec(du.peso_liquido),
+        },
+        'valores': {
+            'valor_fob':           _dec(du.valor_fob),
+            'valor_frete':         _dec(du.valor_frete),
+            'valor_seguro':        _dec(du.valor_seguro),
+            'valor_cif':           _dec(du.valor_cif),
+            'direitos_aduaneiros': _dec(du.direitos_aduaneiros),
+            'iva':                 _dec(du.iva),
+            'imposto_consumo':     _dec(du.imposto_consumo),
+            'emolumentos':         _dec(du.emolumentos),
+            'total_impostos':      _dec(du.total_impostos),
+        },
+        'totais': {
+            'total_derimp': _dec(du.total_derimp),
+            'total_iec':    _dec(du.total_iec),
+            'total_emgead': _dec(du.total_emgead),
+            'total_direxp': _dec(du.total_direxp),
+            'total_iva':    _dec(du.total_iva),
+            'total_geral':  _dec(du.total_geral),
+        },
+        'datas': {
+            'criado_em':      _iso(du.created_at),
+            'atualizado_em':  _iso(du.updated_at),
+            'data_submissao': _iso(du.data_submissao),
+            'data_aprovacao': _iso(du.data_aprovacao),
+        },
+        'formulario': dados,
+    }
+
+
+def _du_export_texto(du):
+    """Constrói a representação em texto simples (TXT) da DU."""
+    dados = du.get_dados() or {}
+    L = []
+    linha = '=' * 80
+    sub = '-' * 80
+
+    def _v(valor):
+        return '—' if valor in (None, '') else str(valor)
+
+    def _sec(titulo, pares):
+        L.append('')
+        L.append(titulo.upper())
+        L.append(sub)
+        for lab, val in pares:
+            L.append(f'  {lab:<28}: {_v(val)}')
+
+    L.append(linha)
+    L.append('DECLARAÇÃO ÚNICA (DU)'.center(80))
+    L.append(linha)
+    L.append(f'  {"Nº DU":<28}: {_v(du.numero_du or "Rascunho")}')
+    L.append(f'  {"Código do Processo":<28}: {_v(du.codigo_processo)}')
+    L.append(f'  {"Estado":<28}: {_v(du.status)}')
+    L.append(f'  {"Regime Aduaneiro":<28}: {_v(du.regime_aduaneiro)}')
+    L.append(f'  {"Referência Interna":<28}: {_v(du.ref_despachante)}')
+    L.append(f'  {"Data de Criação":<28}: {_v(du.created_at.strftime("%d/%m/%Y %H:%M") if du.created_at else "")}')
+
+    _sec('1. Identificação da Declaração', [
+        ('Estância',              dados.get('estancia', '')),
+        ('Vinheta',               dados.get('vinheta_selecionada', dados.get('vinheta', ''))),
+        ('INCOTERM',              dados.get('incoterm', '')),
+        ('Natureza da Transação', dados.get('natureza_transacao', '')),
+        ('Conta de Crédito',      dados.get('conta_credito', '')),
+        ('Conta de Garantia',     dados.get('conta_garantias', '')),
+    ])
+
+    regime_val = (du.regime_aduaneiro or '').strip()
+    if regime_val.startswith('IM'):
+        _sec('2. Destinatário / Importador', [
+            ('Nome / Razão Social', dados.get('destinatario_nome', du.destinatario_nome)),
+            ('NIF',                 dados.get('destinatario_nif', '')),
+            ('Telefone',            dados.get('destinatario_telefone', '')),
+            ('Endereço',            dados.get('destinatario_endereco', '')),
+        ])
+        _sec('3. Exportador / Remetente', [
+            ('Nome / Razão Social', dados.get('exportador_nome', du.exportador_nome)),
+            ('NIF',                 dados.get('exportador_codigo', du.nif_declarante)),
+            ('Endereço',            dados.get('exportador_endereco', '')),
+        ])
+    else:
+        _sec('2. Exportador / Remetente', [
+            ('Nome / Razão Social', dados.get('exportador_nome', du.exportador_nome)),
+            ('NIF',                 dados.get('exportador_codigo', du.nif_declarante)),
+            ('Endereço',            dados.get('exportador_endereco', '')),
+        ])
+        _sec('3. Destinatário / Consignatário', [
+            ('Nome / Razão Social', dados.get('destinatario_nome', du.destinatario_nome)),
+            ('NIF',                 dados.get('destinatario_nif', '')),
+            ('Telefone',            dados.get('destinatario_telefone', '')),
+            ('Endereço',            dados.get('destinatario_endereco', '')),
+        ])
+
+    _sec('4. Despachante / Declarante', [
+        ('Nome Completo',       du.nome_declarante or ''),
+        ('NIF',                 du.nif_declarante or ''),
+        ('Endereço',            du.endereco_declarante or ''),
+    ])
+
+    _sec('5. Informações Comerciais e Financeiras', [
+        ('Valor FOB',          f"{dados.get('valor_fob', '0')} {dados.get('moeda_fob', '')}"),
+        ('Câmbio FOB',         dados.get('cambio_fob', '')),
+        ('Valor Seguro',       f"{dados.get('valor_seguro', '0')} {dados.get('moeda_seguro', '')}"),
+        ('Valor Frete',        f"{dados.get('valor_frete', '0')} {dados.get('moeda_frete', '')}"),
+        ('Forma de Pagamento', dados.get('forma_pagamento', '')),
+        ('Banco',              dados.get('nome_banco', du.nome_banco or '')),
+        ('Termo de Pagamento', dados.get('termo_pagamento', du.termo_pagamento or '')),
+    ])
+
+    _sec('6. Transporte', [
+        ('Modo de Transporte',   dados.get('modo_transporte', du.meio_transporte or '')),
+        ('Nº Conhecimento',      dados.get('numero_conhecimento', '')),
+        ('Porto de Embarque',    dados.get('porto_embarque', du.porto_embarque or '')),
+        ('Porto de Desembarque', dados.get('porto_desembarque', du.porto_desembarque or '')),
+        ('País de Expedição',    dados.get('pais_expedicao', '')),
+    ])
+
+    adicoes = dados.get('adicoes', [])
+    if adicoes:
+        L.append('')
+        L.append(f'7. ADIÇÕES ({len(adicoes)})')
+        L.append(sub)
+        for i, ad in enumerate(adicoes, 1):
+            unidade = ad.get('unidade', '')
+            L.append(f'  [{i}] Cód. Pautal : {_v(ad.get("codigo_pautal", ""))}')
+            L.append(f'      Descrição   : {_v(ad.get("descricao_mercadoria", ""))}')
+            L.append(f'      Quantidade  : {_v(ad.get("quantidade", ""))} {unidade}'.rstrip())
+            L.append(f'      Peso Bruto  : {_v(ad.get("peso_bruto", ""))}')
+            L.append(f'      Peso Líquido: {_v(ad.get("peso_liquido", ""))}')
+            L.append(f'      Valor FOB   : {fmt_kz(ad.get("valor_fob_kz", 0) or 0)} KZ')
+            L.append(f'      Valor CIF   : {fmt_kz(ad.get("montante_kz", 0) or 0)} KZ')
+            L.append('')
+
+    _sec('8. Resumo de Taxação e Totais', [
+        ('DERIMP - Direitos de Importação',     f'{fmt_kz(du.total_derimp)} KZ'),
+        ('IEC - Imposto Especial de Consumo',   f'{fmt_kz(du.total_iec)} KZ'),
+        ('EMGEAD - Emolumentos Gerais',         f'{fmt_kz(du.total_emgead)} KZ'),
+        ('DIREXP - Direitos de Exportação',     f'{fmt_kz(du.total_direxp)} KZ'),
+        ('IVA',                                 f'{fmt_kz(du.total_iva)} KZ'),
+        ('TOTAL GERAL',                         f'{fmt_kz(du.total_geral)} KZ'),
+    ])
+
+    L.append('')
+    L.append(linha)
+    L.append(f'Documento gerado em {timezone.now().strftime("%d/%m/%Y %H:%M")} — SICDOA / CDOA')
+    L.append(linha)
+    return '\n'.join(L)
+
+
+def du_download_json(request, du_uuid):
+    """Download da DU em formato JSON."""
+    if not _sessao_ok(request):
+        return redirect('login')
+
+    du = get_object_or_404(escopo_du(request, DeclaracaoUnica.objects.all()), du_uuid=du_uuid)
+    _, uid = _banca_owner(request)
+
+    if du.usuario_id != uid and not _is_admin_ou_acesso_total(request):
+        return redirect('aduaneiro:du_lista')
+
+    conteudo = json.dumps(_du_export_payload(du), ensure_ascii=False, indent=2)
+    nome_ficheiro = f'DU_{du.numero_du or du.du_uuid}.json'
+    response = HttpResponse(conteudo, content_type='application/json; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="{nome_ficheiro}"'
+    return response
+
+
+def du_download_txt(request, du_uuid):
+    """Download da DU em formato TXT."""
+    if not _sessao_ok(request):
+        return redirect('login')
+
+    du = get_object_or_404(escopo_du(request, DeclaracaoUnica.objects.all()), du_uuid=du_uuid)
+    _, uid = _banca_owner(request)
+
+    if du.usuario_id != uid and not _is_admin_ou_acesso_total(request):
+        return redirect('aduaneiro:du_lista')
+
+    conteudo = _du_export_texto(du)
+    nome_ficheiro = f'DU_{du.numero_du or du.du_uuid}.txt'
+    response = HttpResponse(conteudo, content_type='text/plain; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="{nome_ficheiro}"'
+    return response
+
 
 def du_pesquisar(request):
     """API JSON — pesquisa DUs por código_processo (4+ dígitos) ou nome do cliente."""

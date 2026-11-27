@@ -51,12 +51,12 @@
       </form>
 
       <!-- Tabela -->
-      <div data-view-container class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div data-view-container class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
         {% if page_obj %}
           <!-- List View -->
           <div data-list-view class="hidden">
             <table class="w-full text-sm table-fixed">
-              <thead class="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
+              <thead class="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 rounded-t-2xl">
                 <tr>
                   <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider w-32">Nº DU</th>
                   <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider w-24">Regime</th>
@@ -115,10 +115,26 @@
                         <i class="fas fa-edit text-base"></i>
                       </a>
                       {% endif %}
-                      <a href="{% url 'aduaneiro:du_pdf' du.du_uuid %}" data-no-loader title="Download PDF"
-                        class="p-1.5 text-gray-500 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors">
-                        <i class="fas fa-download text-base"></i>
-                      </a>
+                      <div class="relative inline-block" data-download>
+                        <button type="button" data-download-toggle title="Download"
+                          class="p-1.5 text-gray-500 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors">
+                          <i class="fas fa-download text-base"></i>
+                        </button>
+                        <div data-download-menu class="hidden absolute right-0 mt-1 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-20 py-1 text-left">
+                          <a href="{% url 'aduaneiro:du_pdf' du.du_uuid %}" data-no-loader
+                            class="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+                            <i class="fas fa-file-pdf text-red-500"></i> PDF
+                          </a>
+                          <a href="{% url 'aduaneiro:du_txt' du.du_uuid %}" data-no-loader
+                            class="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+                            <i class="fas fa-file-lines text-gray-500"></i> TXT
+                          </a>
+                          <a href="{% url 'aduaneiro:du_json' du.du_uuid %}" data-no-loader
+                            class="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+                            <i class="fas fa-file-code text-amber-500"></i> JSON
+                          </a>
+                        </div>
+                      </div>
                       {% if is_admin or du.status == 'Rascunho' %}
                       <button onclick="apagarDU('{{ du.du_uuid }}')" title="Apagar"
                         class="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
@@ -160,10 +176,26 @@
                     <i class="fas fa-edit text-base"></i>
                   </a>
                   {% endif %}
-                  <a href="{% url 'aduaneiro:du_pdf' du.du_uuid %}" data-no-loader title="Download PDF"
-                    class="p-1.5 text-gray-500 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors">
-                    <i class="fas fa-download text-base"></i>
-                  </a>
+                  <div class="relative inline-block" data-download>
+                    <button type="button" data-download-toggle title="Download"
+                      class="p-1.5 text-gray-500 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors">
+                      <i class="fas fa-download text-base"></i>
+                    </button>
+                    <div data-download-menu class="hidden absolute right-0 mt-1 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-20 py-1 text-left">
+                      <a href="{% url 'aduaneiro:du_pdf' du.du_uuid %}" data-no-loader
+                        class="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+                        <i class="fas fa-file-pdf text-red-500"></i> PDF
+                      </a>
+                      <a href="{% url 'aduaneiro:du_txt' du.du_uuid %}" data-no-loader
+                        class="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+                        <i class="fas fa-file-lines text-gray-500"></i> TXT
+                      </a>
+                      <a href="{% url 'aduaneiro:du_json' du.du_uuid %}" data-no-loader
+                        class="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+                        <i class="fas fa-file-code text-amber-500"></i> JSON
+                      </a>
+                    </div>
+                  </div>
                   {% if is_admin or du.status == 'Rascunho' %}
                   <button onclick="apagarDU('{{ du.du_uuid }}')" title="Apagar"
                     class="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
@@ -261,6 +293,20 @@ function apagarDU(uuid) {
     },
   });
 }
+
+// ── Dropdown de download (PDF / TXT / JSON) ──────────────────────────────
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-download-toggle]');
+  document.querySelectorAll('[data-download-menu]').forEach(function (menu) {
+    var isCurrent = btn && menu === btn.parentElement.querySelector('[data-download-menu]');
+    if (!isCurrent) menu.classList.add('hidden');
+  });
+  if (btn) {
+    e.preventDefault();
+    var menu = btn.parentElement.querySelector('[data-download-menu]');
+    if (menu) menu.classList.toggle('hidden');
+  }
+});
 </script>
 
 {% endblock %}

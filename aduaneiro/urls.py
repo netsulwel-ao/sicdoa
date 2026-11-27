@@ -16,6 +16,8 @@ urlpatterns = [
     path('<str:du_uuid>/apagar/',        views.du_apagar,         name='du_apagar'),
     path('<str:du_uuid>/status/',        views.du_alterar_status, name='du_alterar_status'),
     path('<str:du_uuid>/pdf/',           views.du_download_pdf,   name='du_pdf'),
+    path('<str:du_uuid>/json/',          views.du_download_json,  name='du_json'),
+    path('<str:du_uuid>/txt/',           views.du_download_txt,   name='du_txt'),
 
     # Pauta Aduaneira
     path('pauta-aduaneira/',             views.pauta_aduaneira_view, name='pauta_aduaneira'),
