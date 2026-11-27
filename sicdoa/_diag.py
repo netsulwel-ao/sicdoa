@@ -322,8 +322,8 @@ def diag_rh(request):
                 conn.close()
 
     def testar_sessao(sess):
-        """Testa as rotas com uma sessão, devolvendo (ok, problemas)."""
-        ok, probs = [], {}
+        """Testa as rotas com uma sessão, devolvendo (ok, problemas, codigos)."""
+        ok, probs, codigos = [], {}, {}
         inicio = time.time()
         for rota in rotas:
             if time.time() - inicio > _ORCAMENTO_TOTAL:
@@ -332,21 +332,27 @@ def diag_rh(request):
             try:
                 caminho = reverse(rota)
             except NoReverseMatch:
+                codigos[rota] = "NoReverseMatch"
                 continue
             tipo, val = _com_timeout(lambda: _executar(caminho, sess), _TIMEOUT_ROTA)
             if tipo == "timeout":
                 probs[rota] = "TIMEOUT >%ds (rota bloqueada/hang)" % _TIMEOUT_ROTA
+                codigos[rota] = "TIMEOUT"
                 continue
             if tipo == "err":
                 exc, tb = val
                 probs[rota] = tb if full else "%s: %s" % (type(exc).__name__, exc)
+                codigos[rota] = "EXC"
                 continue
             code = val
+            codigos[rota] = code
             if code == 200:
                 ok.append(rota)
-            elif code not in (301, 302):
+            elif code in (301, 302, 303, 307, 308):
+                probs[rota] = "REDIR %s" % code
+            else:
                 probs[rota] = code
-        return ok, probs
+        return ok, probs, codigos
 
     todas = _sessoes()
 
@@ -367,12 +373,14 @@ def diag_rh(request):
 
     problemas = {}
     ok = {}
+    codigos = {}
     for nome_sess, sess in todas:
-        _ok, _probs = testar_sessao(sess)
+        _ok, _probs, _cod = testar_sessao(sess)
         if _ok:
             ok[nome_sess] = _ok
         if _probs:
             problemas[nome_sess] = _probs
+        codigos[nome_sess] = _cod
 
     # Varrimento proativo de UUIDs corrompidos.
     uuids_invalidos = _scan_uuids()
@@ -402,5 +410,6 @@ def diag_rh(request):
         "db_info": _db_info(),
         "teste_criacao_vaga": criar,
         "problemas": problemas,
+        "codigos": codigos,
         "ok": ok,
     }, json_dumps_params={"indent": 2})
