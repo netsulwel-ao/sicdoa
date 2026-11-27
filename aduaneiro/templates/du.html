@@ -2259,8 +2259,8 @@ function gerarHTMLAdicao(n, dados) {
                 <span class="field-code">Ca. 41</span>
               </label>
               <input type="number" name="adicao[${n}][quantidade]" id="quantidade_${n}"
-                class="form-input" placeholder="Selecione o código pautal primeiro"
-                step="0.01" disabled value="${dados.quantidade || ''}" />
+                class="form-input" placeholder="${dados.unidade && dados.unidade !== 'KG' ? 'Quantidade em ' + dados.unidade : 'Selecione o código pautal primeiro'}"
+                step="0.01" ${dados.unidade && dados.unidade !== 'KG' ? '' : 'readonly'} value="${dados.quantidade || ''}" />
               <p class="field-hint">Ativado automaticamente quando a unidade for diferente de KG</p>
             </div>
 
@@ -2585,9 +2585,14 @@ function adicionarNovaAdicao(dadosExistentes) {
             var qtdEl = document.getElementById('quantidade_' + adIdx);
             if (qtdEl) {
               if ((p.unidade_medida || '') === 'KG') {
-                qtdEl.disabled = true; qtdEl.value = ''; qtdEl.placeholder = 'Não aplicável (unidade KG)';
+                qtdEl.disabled = true; qtdEl.value = '';
+                qtdEl.setAttribute('readonly', 'readonly');
+                qtdEl.placeholder = 'Não aplicável (unidade KG)';
               } else {
-                qtdEl.disabled = false; qtdEl.placeholder = 'Quantidade em ' + (p.unidade_medida || '');
+                qtdEl.disabled = false;
+                qtdEl.removeAttribute('readonly');
+                qtdEl.classList.remove('calc-field');
+                qtdEl.placeholder = 'Quantidade em ' + (p.unidade_medida || '');
               }
             }
             var descEl = document.getElementById('descricao_mercadoria_' + adIdx);
