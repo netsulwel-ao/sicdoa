@@ -78,6 +78,11 @@ _ROTAS = [
     'admin_despachantes', 'admin_bancas',
     # Banca Central
     'rh_banca_central', 'rh_banca_central_detalhe',
+    # Portal do Colaborador (páginas RH acessíveis ao colaborador)
+    'dashboard_colaborador', 'colaborador_perfil', 'colaborador_documentos',
+    'colaborador_presenca', 'colaborador_processo_salarial', 'colaborador_salario',
+    'colaborador_historico_salarial', 'colaborador_ferias', 'colaborador_buscar',
+    'meu_perfil',
 ]
 
 # Modelos do RH cujo str()/render pode rebentar com dados corrompidos.
