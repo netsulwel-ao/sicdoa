@@ -115,7 +115,20 @@ def _db_info():
     raw das vagas (para perceber a origem dos valores corrompidos)."""
     from django.db import connection
     out = {}
+    out["has_native_uuid_field"] = connection.features.has_native_uuid_field
+    try:
+        import django as _dj
+        from rh.models import Vaga as _Vaga
+        out["django_version"] = _dj.get_version()
+        _f = _Vaga._meta.get_field("link_externo")
+        out["field_class"] = "%s.%s" % (type(_f).__module__, type(_f).__name__)
+        out["field_db_type"] = _f.db_type(connection)
+        out["get_db_prep_value"] = repr(_f.get_db_prep_value(uuid.uuid4(), connection))
+    except Exception:
+        out["field_probe_erro"] = traceback.format_exc()
     with connection.cursor() as cur:
+        cur.execute("SELECT VERSION()")
+        out["version"] = cur.fetchone()[0]
         cur.execute("SELECT @@sql_mode")
         out["sql_mode"] = cur.fetchone()[0]
         cur.execute(
