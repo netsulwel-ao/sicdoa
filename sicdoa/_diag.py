@@ -47,6 +47,22 @@ def diag_recrutamento(request):
     except Exception:
         out["cols_traceback"] = traceback.format_exc()
 
+    # 3b) Registos com link_externo inválido (causa do 500)
+    try:
+        import uuid as _uuid
+        from django.db import connection
+        invalidos = []
+        with connection.cursor() as c:
+            c.execute("SELECT id, titulo, link_externo FROM rh_vagas")
+            for rid, titulo, valor in c.fetchall():
+                try:
+                    _uuid.UUID(str(valor))
+                except Exception:
+                    invalidos.append({"id": rid, "titulo": titulo, "valor": repr(valor)})
+        out["link_externo_invalidos"] = invalidos
+    except Exception:
+        out["link_externo_traceback"] = traceback.format_exc()
+
     # 4) Reproduzir a view vagas_view para cada utilizador/colaborador
     from django.contrib.sessions.backends.db import SessionStore
     from django.test import RequestFactory
