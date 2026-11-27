@@ -170,13 +170,14 @@ def diag_rh(request):
             except NoReverseMatch:
                 continue
             try:
-                resp = c.get(caminho, SERVER_NAME=host)
+                # secure=True evita o 301 do SECURE_SSL_REDIRECT (produção).
+                resp = c.get(caminho, SERVER_NAME=host, secure=True)
                 code = resp.status_code
             except Exception:
                 code = traceback.format_exc()
             if code == 200:
                 ok.append(rota)
-            elif code != 302:
+            elif code not in (301, 302):
                 probs[rota] = code
         return ok, probs
 
