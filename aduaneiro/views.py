@@ -330,11 +330,9 @@ def _du_guardar_impl(request):
                 if not (ad.get('descricao_mercadoria', '') or '').strip():
                     erros.append(f'Adição {i}: Descrição da Mercadoria é obrigatória.')
 
-                # Quantidade: obrigatória, numérica e maior que zero
+                # Quantidade (Q. complementar / Ca. 41): opcional; se preenchida, numérica e maior que zero
                 q_raw = ad.get('quantidade', '')
-                if q_raw is None or (isinstance(q_raw, str) and q_raw.strip() == ''):
-                    erros.append(f'Adição {i}: Quantidade é obrigatória.')
-                else:
+                if not (q_raw is None or (isinstance(q_raw, str) and q_raw.strip() == '')):
                     q_val = _num(q_raw)
                     if q_val is None:
                         erros.append(f"Adição {i}: Quantidade inválida ('{q_raw}'). Deve ser um número.")
