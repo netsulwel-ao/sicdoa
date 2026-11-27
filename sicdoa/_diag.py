@@ -1,10 +1,21 @@
 """TEMPORÁRIO — diagnóstico de erros 500 nas áreas do RH.
 
-Duas vertentes:
+Vertentes:
   1. Varrimento de TODAS as colunas UUID (as que rebentam o ORM em MySQL com
      "badly formed hexadecimal UUID string" quando contêm valores inválidos).
   2. Teste das principais rotas do RH com os vários perfis (utilizadores e
-     colaboradores), devolvendo os tracebacks reais das que falham.
+     colaboradores), devolvendo os erros reais das que falham.
+  3. (?obj=1) Varrimento de objetos de cada modelo do RH (str() de cada linha),
+     para apanhar dados corrompidos que rebentam a renderização.
+
+Parâmetros (todos opcionais, além de ?k=):
+  ?s=user:7,col:2   testa apenas estas sessões
+  ?all=1            testa todas as sessões (default: 4)
+  ?max=N            limita o nº de sessões no modo default
+  ?rota=rh_vagas    testa apenas esta rota (todas as sessões escolhidas)
+  ?full=1           inclui o traceback completo (default: mensagem curta)
+  ?criar=1          cria/apaga uma Vaga de teste e mostra o valor cru gravado
+  ?obj=1            varrimento de objetos dos modelos RH
 
 Este ficheiro e a sua rota em sicdoa/urls.py devem ser REMOVIDOS após o diagnóstico.
 """
@@ -40,6 +51,17 @@ _ROTAS = [
     'admin_despachantes', 'admin_bancas',
     # Banca Central
     'rh_banca_central', 'rh_banca_central_detalhe',
+]
+
+# Modelos do RH cujo str()/render pode rebentar com dados corrompidos.
+_MODELOS_RH = [
+    'Banca', 'FilialBanca', 'BancaCentral', 'CargoBanca', 'GestorFilial',
+    'Colaborador', 'DocumentoColaborador', 'Subsidio', 'SubsidioRecibo',
+    'ProcessamentoSalarial', 'ReciboSalarial',
+    'Vaga', 'Candidatura', 'Entrevista', 'PlanoIntegracao', 'TarefaIntegracao',
+    'RegistoPresenca', 'PedidoFerias', 'HistoricoPresenca',
+    'DelegacaoAprovacao', 'NotificacaoRH', 'SaldoFerias',
+    'CicloAvaliacao', 'MetricaAvaliacao', 'NotaMetrica', 'Avaliacao',
 ]
 
 
@@ -99,6 +121,37 @@ def _scan_uuids():
     return resultado
 
 
+def _scan_objetos(limite=200):
+    """Instancia e faz str() de cada linha dos modelos do RH, para apanhar
+    dados corrompidos que rebentam a renderização. Reporta os que falham."""
+    from django.apps import apps
+
+    problemas = {}
+    for nome in _MODELOS_RH:
+        try:
+            model = apps.get_model('rh', nome)
+        except LookupError:
+            problemas[nome] = "modelo não encontrado"
+            continue
+        if model is None:
+            continue
+        try:
+            qs = model.objects.all()[:limite]
+        except Exception:
+            problemas[nome] = "erro no queryset:\n" + traceback.format_exc()
+            continue
+        erros = []
+        for obj in qs:
+            try:
+                str(obj)
+            except Exception as e:
+                erros.append({"pk": getattr(obj, "pk", None),
+                              "erro": "%s: %s" % (type(e).__name__, e)})
+        if erros:
+            problemas[nome] = erros
+    return problemas
+
+
 def _modelos_escaneados():
     from django.apps import apps
     from django.db import models
@@ -139,8 +192,6 @@ def _db_info():
         out["colunas_link_externo"] = [list(r) for r in cur.fetchall()]
         cur.execute("SHOW CREATE TABLE rh_vagas")
         out["create_rh_vagas"] = cur.fetchone()[1]
-        cur.execute("SHOW TRIGGERS")
-        out["triggers"] = [list(r) for r in cur.fetchall()]
         cur.execute(
             "SELECT id, link_externo, CHAR_LENGTH(link_externo), criado_em "
             "FROM rh_vagas ORDER BY id"
@@ -218,9 +269,15 @@ def diag_rh(request):
 
     host = _host()
     cookie_sessao = settings.SESSION_COOKIE_NAME
+    full = request.GET.get("full") == "1"
+    rota_filtro = request.GET.get("rota")
+
+    rotas = _ROTAS
+    if rota_filtro:
+        rotas = [r for r in _ROTAS if r == rota_filtro] or [rota_filtro]
 
     def testar_sessao(sess):
-        """Testa todas as rotas com uma sessão, devolvendo (ok, problemas)."""
+        """Testa as rotas com uma sessão, devolvendo (ok, problemas)."""
         ok, probs = [], {}
         c = Client()
         s = c.session
@@ -228,7 +285,7 @@ def diag_rh(request):
         s["login_time"] = time.time()
         s.save()
         c.cookies[cookie_sessao] = s.session_key
-        for rota in _ROTAS:
+        for rota in rotas:
             try:
                 caminho = reverse(rota)
             except NoReverseMatch:
@@ -237,8 +294,11 @@ def diag_rh(request):
                 # secure=True evita o 301 do SECURE_SSL_REDIRECT (produção).
                 resp = c.get(caminho, SERVER_NAME=host, secure=True)
                 code = resp.status_code
-            except Exception:
-                code = traceback.format_exc()
+            except Exception as e:
+                if full:
+                    code = traceback.format_exc()
+                else:
+                    code = "%s: %s" % (type(e).__name__, e)
             if code == 200:
                 ok.append(rota)
             elif code not in (301, 302):
@@ -252,9 +312,15 @@ def diag_rh(request):
     if filtro:
         alvo = {x.strip() for x in filtro.split(",") if x.strip()}
         todas = [(n, s) for n, s in todas if n in alvo]
+    elif request.GET.get("all") == "1":
+        pass  # todas
     else:
         # Sem filtro: limita para não sobrecarregar a produção.
-        todas = todas[:4]
+        try:
+            limite = int(request.GET.get("max", "4"))
+        except ValueError:
+            limite = 4
+        todas = todas[:limite]
 
     problemas = {}
     ok = {}
@@ -268,10 +334,12 @@ def diag_rh(request):
     # Varrimento proativo de UUIDs corrompidos.
     uuids_invalidos = _scan_uuids()
 
-    try:
-        db_info = _db_info()
-    except Exception:
-        db_info = {"erro": traceback.format_exc()}
+    objetos = None
+    if request.GET.get("obj") == "1":
+        try:
+            objetos = _scan_objetos()
+        except Exception:
+            objetos = {"erro": traceback.format_exc()}
 
     criar = None
     if request.GET.get("criar") == "1":
@@ -282,11 +350,13 @@ def diag_rh(request):
 
     return JsonResponse({
         "git_head": _git_head(),
+        "rotas_testadas": rotas,
         "sessoes_disponiveis": [n for n, _ in _sessoes()],
         "testadas": [n for n, _ in todas],
         "uuids_escaneados": _modelos_escaneados(),
         "uuids_invalidos": uuids_invalidos,
-        "db_info": db_info,
+        "objetos_problemas": objetos,
+        "db_info": _db_info(),
         "teste_criacao_vaga": criar,
         "problemas": problemas,
         "ok": ok,
