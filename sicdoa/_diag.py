@@ -78,6 +78,14 @@ _ROTAS = [
     'admin_despachantes', 'admin_bancas',
     # Banca Central
     'rh_banca_central', 'rh_banca_central_detalhe',
+    # Formulários (novo / registar / pedir / editar)
+    'rh_banca_criar', 'rh_banca_editar', 'rh_filial_nova',
+    'rh_cargo_novo', 'rh_salario_novo', 'rh_subsidio_novo',
+    'rh_presenca_registar', 'rh_presenca_aprovar_massa', 'rh_ferias_pedir',
+    'rh_ciclo_novo', 'rh_banca_central_criar', 'rh_banca_central_editar',
+    'admin_despachante_novo',
+    'rh_inst_subsidio_novo', 'rh_inst_salario_novo', 'rh_inst_vaga_nova',
+    'rh_inst_presenca_registar', 'rh_inst_ciclo_novo',
     # Portal do Colaborador (páginas RH acessíveis ao colaborador)
     'dashboard_colaborador', 'colaborador_perfil', 'colaborador_documentos',
     'colaborador_presenca', 'colaborador_processo_salarial', 'colaborador_salario',
