@@ -30,7 +30,10 @@ from django.http import JsonResponse
 _DIAG_KEY = "diag-7f4c9a21b8e3"
 
 # Tempo máximo (segundos) por rota antes de a considerar bloqueada (hang).
-_TIMEOUT_ROTA = 8
+_TIMEOUT_ROTA = 5
+# Orçamento total (segundos) do teste de rotas por pedido — garante que o
+# pedido devolve sempre (evita 504 e não deixa o worker preso).
+_ORCAMENTO_TOTAL = 25
 
 
 def _com_timeout(fn, timeout):
@@ -321,7 +324,11 @@ def diag_rh(request):
     def testar_sessao(sess):
         """Testa as rotas com uma sessão, devolvendo (ok, problemas)."""
         ok, probs = [], {}
+        inicio = time.time()
         for rota in rotas:
+            if time.time() - inicio > _ORCAMENTO_TOTAL:
+                probs[rota] = "SKIP (prazo total de %ds excedido)" % _ORCAMENTO_TOTAL
+                continue
             try:
                 caminho = reverse(rota)
             except NoReverseMatch:

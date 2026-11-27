@@ -1136,7 +1136,12 @@ def banca_view(request):
             try:
                 col = Colaborador.objects.select_related('banca', 'filial', 'gestor_filial__filial').get(pk=col_id)
                 banca = col.banca if col.banca_id else None
-                col_log, gestor, is_desp = col, col.gestor_filial, False
+                # `gestor_filial` é uma relação reversa 1-1: rebenta se não existir.
+                try:
+                    gestor = col.gestor_filial
+                except Colaborador.gestor_filial.RelatedObjectDoesNotExist:
+                    gestor = None
+                col_log, is_desp = col, False
                 acc = (banca, col_log, gestor, is_desp) if banca else None
             except Colaborador.DoesNotExist:
                 acc = None
