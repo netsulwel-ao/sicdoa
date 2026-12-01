@@ -219,7 +219,8 @@
     {% endwith %}
     {% endif %}
 
-    {# ── Gestão Financeira ──────────────────────────────────────────── #}
+    {# ── Gestão Financeira (oculto no perfil institucional / banca central) ── #}
+    {% if papel != 'Colaborador Institucional' and 'admin' not in permissoes and 'gerir_utilizadores' not in permissoes and 'gerir_colaboradores_inst' not in permissoes and 'gerir_presencas_inst' not in permissoes and 'gerir_ferias_inst' not in permissoes and 'gerir_avaliacoes_inst' not in permissoes and 'processar_salarios_inst' not in permissoes and 'gerir_recrutamento_inst' not in permissoes and 'gerir_subsidios_inst' not in permissoes %}
     {% if 'gerir_financeiro' in permissoes or 'gerir_financeiro_filial' in permissoes or 'acesso_auditoria' in permissoes or 'ver_requisicoes' in permissoes or 'ver_recibos' in permissoes or 'ver_notas_financeiro' in permissoes or 'ver_facturas' in permissoes or 'ver_conta_corrente' in permissoes or 'ver_relatorios_financeiros' in permissoes or 'gerir_faturacao_agt' in permissoes or 'ver_faturacao_agt' in permissoes %}
     <button type="button" data-collapse="financeiro"
             class="w-full text-left flex items-center gap-3 px-3 py-2 rounded-lg transition-colors whitespace-nowrap
@@ -296,6 +297,7 @@
       </li>
       {% endif %}
     </ul>
+    {% endif %}
     {% endif %}
 
     {# ── Gestão RH (despachante / admin_banca) ── escondido para gestor de filial (itens já em "Gestão de Filial") ── #}

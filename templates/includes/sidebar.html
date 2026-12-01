@@ -342,7 +342,8 @@
     {% endif %}
 
     {# ── Clientes ──────────────────────────────────────────────────────── #}
-    {# ── Gestão Financeira ──────────────────────────────────────────────── #}
+    {# ── Gestão Financeira (oculto no perfil institucional / banca central) ── #}
+    {% if papel != 'Administrador' and papel != 'Super Administrador' %}
     {% if papel == 'Administrador' or papel == 'Super Administrador' or papel == 'Despachante Oficial' or 'admin' in user_permissoes or 'acesso_auditoria' in user_permissoes or 'gerir_financeiro' in user_permissoes or 'ver_requisicoes' in user_permissoes or 'ver_recibos' in user_permissoes or 'ver_notas_financeiro' in user_permissoes or 'ver_facturas' in user_permissoes or 'ver_conta_corrente' in user_permissoes or 'ver_relatorios_financeiros' in user_permissoes %}
     <button type="button" data-collapse="financeiro"
             class="w-full text-left flex items-center gap-3 px-3 py-2 rounded-lg transition-colors whitespace-nowrap
@@ -422,6 +423,7 @@
       {% endif %}
 
     </ul>
+    {% endif %}
     {% endif %}
 
     {# ── Manual do Utilizador ─────────────────────────────────────────────── #}
