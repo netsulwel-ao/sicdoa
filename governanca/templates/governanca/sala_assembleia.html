@@ -13,9 +13,11 @@
     user_nome: '{{ usuario.nome|escapejs }}',
     user_id: {{ usuario.id }},
     papel: '{{ papel|escapejs }}',
-    livekit_room: '{{ assembleia.livekit_room|escapejs }}',
-    livekit_token: '{{ livekit_token|escapejs }}',
-    livekit_url: '{{ livekit_url|escapejs }}',
+    webrtc_room: '{{ webrtc_room|escapejs }}',
+    webrtc_token: '{{ webrtc_token|escapejs }}',
+    webrtc_url: '{{ webrtc_url|escapejs }}',
+    recording_enabled: {{ recording_enabled|yesno:"true,false" }},
+    pode_gravar: {{ pode_gravar|yesno:"true,false" }},
     ws_url: '{{ ws_url|escapejs }}',
     minhas_procuracao: [
       {% for p in minhas_procuracao %}
@@ -129,6 +131,23 @@
       </button>
     </div>
 
+    {% if recording_enabled %}
+    <div class="meet-sep"></div>
+    <div class="flex items-center gap-1">
+      {% if pode_gravar %}
+      <button id="btn-record" class="meet-btn meet-btn-record" title="Iniciar gravação">
+        <i class="fas fa-circle"></i>
+        <span class="hidden lg:inline" style="font-size:12px;margin-left:6px;">Gravar</span>
+      </button>
+      <span id="record-timer" class="hidden font-mono text-xs text-red-400 tabular-nums px-1"></span>
+      {% endif %}
+      <button id="btn-recordings" class="meet-btn meet-btn-recordings" title="Gravações da assembleia">
+        <i class="fas fa-photo-film"></i>
+        <span class="hidden lg:inline" style="font-size:12px;margin-left:6px;">Gravações</span>
+      </button>
+    </div>
+    {% endif %}
+
     <div class="meet-sep"></div>
 
     <div class="flex items-center gap-1">
@@ -222,13 +241,28 @@
 {% if not request.GET.popup %}{% include 'includes/footer.html' %}{% endif %}
 
 {# ── Styles ────────────────────────────────────────────────── #}
-<link rel="stylesheet" href="{% static 'css/meet-grid.css' %}">
+<link rel="stylesheet" href="{% static 'css/meet-grid.css' %}?v=20261202c">
 
 {% include 'includes/confirm-modal.html' %}
 
-{# ── LiveKit + Sala JS ─────────────────────────────────────── #}
-<script src="{% static 'governanca/livekit-client.umd.min.js' %}"></script>
-<script src="{% static 'js/sala_assembleia.js' %}?v=20260601"></script>
+{% if recording_enabled %}
+{# ── Modal: Gravações da assembleia ────────────────────────── #}
+<div id="recordings-modal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(8,10,16,0.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px;">
+  <div style="width:100%;max-width:460px;background:#1a1d27;border:1px solid rgba(255,255,255,0.1);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,0.5);overflow:hidden;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.08);">
+      <h3 style="font-size:14px;font-weight:700;color:#e2e8f0;margin:0;"><i class="fas fa-photo-film" style="margin-right:7px;color:#60a5fa;"></i>Gravações da Assembleia</h3>
+      <button data-close-recordings style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="recordings-body" style="padding:14px 16px;max-height:70vh;overflow-y:auto;"></div>
+  </div>
+</div>
+{% endif %}
+
+{# ── WebRTC (mediasoup) + Sala JS ──────────────────────────── #}
+<script src="{% static 'governanca/mediasoup-client.min.js' %}?v=3.26.0"></script>
+<script src="{% static 'js/webrtc-meet.js' %}?v=20261202b"></script>
+<script src="{% static 'js/assembleia_recording.js' %}?v=20261202e"></script>
+<script src="{% static 'js/sala_assembleia.js' %}?v=20261202c"></script>
 
 {# ── Admin JS (voting controls, concluir, ata) ─────────────── #}
 {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_assembleia' in user_permissoes %}
@@ -314,12 +348,19 @@
   document.getElementById('btn-concluir-sala')?.addEventListener('click', async function() {
     const ok = await window.showConfirm('Concluir Assembleia', 'Concluir a assembleia? As votações abertas serão encerradas.');
     if (!ok) return;
+    const btn = this;
+    btn.disabled = true;
+    // A gravação só dura enquanto a assembleia estiver em curso:
+    // finaliza e envia a gravação (se houver) antes de concluir.
+    if (window.MEET_REC && window.MEET_REC.estaGravando && window.MEET_REC.estaGravando()) {
+      try { await window.MEET_REC.pararEEnviar(); } catch (e) {}
+    }
     const res = await fetch('/governanca/api/assembleia/' + PK + '/concluir/', {
       method: 'POST', headers: {'X-CSRFToken': CSRF}
     });
     const data = await res.json();
     if (data.status === 'ok') window.location.href = '/governanca/assembleias/';
-    else alert(data.message || 'Erro');
+    else { btn.disabled = false; alert(data.message || 'Erro'); }
   });
 })();
 </script>

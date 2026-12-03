@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import time
 import urllib.parse
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -153,30 +154,30 @@ def _gerar_otp():
 def _b64url(data):
     return __import__('base64').urlsafe_b64encode(data).rstrip(b'=').decode()
 
-def _livekit_token(room_name, identity):
-    api_key = settings.LIVEKIT_API_KEY
-    api_secret = settings.LIVEKIT_API_SECRET
-    header = {'alg': 'HS256', 'typ': 'JWT'}
+def _webrtc_token(room, usuario_id, nome, papel, can_publish=True, can_subscribe=True):
+    """Gera um JWT (HS256) para autenticar a ligação ao SFU mediasoup.
+
+    O mesmo segredo (WEBRTC_JWT_SECRET) é partilhado com o serviço Node.js,
+    que valida o token antes de aceitar a sinalização WebRTC.
+    """
+    secret = settings.WEBRTC_JWT_SECRET or settings.SECRET_KEY
     now = int(time.time())
+    header = {'alg': 'HS256', 'typ': 'JWT'}
     payload = {
-        'iss': api_key,
-        'sub': identity,
-        'nbf': now - 10,
-        'exp': now + 3600,
-        'identity': identity,
-        'video': {
-            'room': room_name,
-            'roomJoin': True,
-            'canPublish': True,
-            'canSubscribe': True,
-            'canPublishSources': ['camera', 'microphone', 'screen_share'],
-        },
+        'iss': 'sicdoa',
+        'sub': str(usuario_id),
+        'name': nome,
+        'room': room,
+        'papel': papel,
+        'canPublish': bool(can_publish),
+        'canSubscribe': bool(can_subscribe),
+        'iat': now,
+        'exp': now + int(settings.WEBRTC_TOKEN_TTL),
     }
     header_b64 = _b64url(json.dumps(header, separators=(',', ':')).encode())
     payload_b64 = _b64url(json.dumps(payload, separators=(',', ':')).encode())
-    sig = hmac.new(api_secret.encode(), f'{header_b64}.{payload_b64}'.encode(), hashlib.sha256).digest()
-    sig_b64 = _b64url(sig)
-    return f'{header_b64}.{payload_b64}.{sig_b64}'
+    sig = hmac.new(secret.encode(), f'{header_b64}.{payload_b64}'.encode(), hashlib.sha256).digest()
+    return f'{header_b64}.{payload_b64}.{_b64url(sig)}'
 
 
 def _broadcast_ws(assembleia_id, event_type, data):
@@ -323,7 +324,7 @@ def nova_assembleia(request):
         titulo = request.POST.get('titulo', '').strip()
         descricao = request.POST.get('descricao', '').strip()
         data_hora_str = request.POST.get('data_hora', '').strip()
-        livekit_room = request.POST.get('livekit_room', '').strip()
+        webrtc_room = request.POST.get('webrtc_room', '').strip()
         iniciar_agora = request.POST.get('iniciar_agora') == 'on'
         quorum_minimo = request.POST.get('quorum_minimo', '').strip()
 
@@ -350,8 +351,8 @@ def nova_assembleia(request):
                 messages.error(request, 'A data e hora deve ser posterior ao momento atual.')
                 return render(request, 'governanca/nova_assembleia.html', {**locals()})
 
-        if not livekit_room:
-            livekit_room = f'assembleia-{int(time.time())}'
+        if not webrtc_room:
+            webrtc_room = f'assembleia-{int(time.time())}'
 
         if iniciar_agora:
             status = 'Em Curso'
@@ -371,7 +372,7 @@ def nova_assembleia(request):
                 data_hora=data_hora,
                 status=status,
                 local='Sala Virtual CDOA',
-                livekit_room=livekit_room,
+                webrtc_room=webrtc_room,
                 quorum_minimo=quorum_minimo_val,
                 total_eleitores=total_ativos,
                 max_procuracao=1,
@@ -458,7 +459,7 @@ def nova_assembleia(request):
 def detalhe_assembleia(request, pk):
     from users.permissoes import usuario_tem_permissao
     papel = request.session.get('usuario', {}).get('papel', '')
-    if papel not in ('Administrador', 'Despachante Oficial') and not usuario_tem_permissao(request, 'gerir_assembleia') and not usuario_tem_permissao(request, 'gerir_votacoes') and not usuario_tem_permissao(request, 'gerir_convocatorias'):
+    if papel not in ('Administrador', 'Super Administrador', 'Despachante Oficial') and not usuario_tem_permissao(request, 'gerir_assembleia') and not usuario_tem_permissao(request, 'gerir_votacoes') and not usuario_tem_permissao(request, 'gerir_convocatorias'):
         return redirect('governanca_index')
     assembleia = get_object_or_404(Assembleia, pk=pk)
     if assembleia.status == 'Agendada' and assembleia.data_hora <= timezone.now():
@@ -476,6 +477,9 @@ def detalhe_assembleia(request, pk):
 
     minha_resposta_obj = RespostaPresenca.objects.filter(assembleia=assembleia, usuario_id=usuario_id).first()
 
+    # Corrige gravacoes presas em 'Gravando' (assembleia ja concluida).
+    _gravacao_normalizar(assembleia)
+
     context = {
         'usuario': _usuario(request),
         'nome': _usuario_nome(request),
@@ -489,6 +493,8 @@ def detalhe_assembleia(request, pk):
         'despachantes': Usuario.objects.filter(papel='Despachante Oficial', status='Ativo').exclude(id=usuario_id),
         'documentos': documentos,
         'minha_resposta': minha_resposta_obj.resposta if minha_resposta_obj else None,
+        'recording_enabled': settings.RECORDINGS_ENABLED,
+        'tem_gravacao': assembleia.gravacao_status in ('Disponivel', 'Gravando', 'Processando') or bool(assembleia.gravacao_url),
     }
     return render(request, 'governanca/detalhe_assembleia.html', context)
 
@@ -518,7 +524,7 @@ def editar_assembleia(request, pk):
             assembleia.data_hora = nova_data
         assembleia.link_streaming = request.POST.get('link_streaming', assembleia.link_streaming)
         assembleia.local = request.POST.get('local', '').strip() or 'Sala Virtual CDOA'
-        assembleia.livekit_room = request.POST.get('livekit_room', assembleia.livekit_room)
+        assembleia.webrtc_room = request.POST.get('webrtc_room', assembleia.webrtc_room)
         quorum_str = request.POST.get('quorum_minimo', '').strip()
         if quorum_str:
             try:
@@ -559,7 +565,7 @@ def editar_assembleia(request, pk):
 def sala_assembleia(request, pk):
     from users.permissoes import usuario_tem_permissao
     papel = request.session.get('usuario', {}).get('papel', '')
-    if papel not in ('Administrador', 'Despachante Oficial') and not usuario_tem_permissao(request, 'gerir_assembleia') and not usuario_tem_permissao(request, 'gerir_votacoes') and not usuario_tem_permissao(request, 'gerir_convocatorias'):
+    if papel not in ('Administrador', 'Super Administrador', 'Despachante Oficial') and not usuario_tem_permissao(request, 'gerir_assembleia') and not usuario_tem_permissao(request, 'gerir_votacoes') and not usuario_tem_permissao(request, 'gerir_convocatorias'):
         return redirect('governanca_index')
     assembleia = get_object_or_404(Assembleia, pk=pk)
     usuario_id = request.session['usuario_id']
@@ -606,19 +612,28 @@ def sala_assembleia(request, pk):
         ).values_list('pauta_id', 'delegado_de_id')
     )
 
-    livekit_token = ''
-    if assembleia.livekit_room:
-        livekit_token = _livekit_token(
-            assembleia.livekit_room,
-            _usuario_nome(request),
-        )
+    if not assembleia.webrtc_room:
+        assembleia.webrtc_room = f'assembleia_{assembleia.pk}'
+        assembleia.save(update_fields=['webrtc_room'])
+
+    papel_atual = _usuario_papel(request)
+    # Pode publicar áudio/vídeo: mesa, administração e despachantes oficiais.
+    # Visualizadores / institucionais apenas assistem (subscribe).
+    pode_publicar = papel_atual in ('Administrador', 'Super Administrador', 'Despachante Oficial')
+    webrtc_token = _webrtc_token(
+        assembleia.webrtc_room, usuario_id, _usuario_nome(request), papel_atual,
+        can_publish=pode_publicar, can_subscribe=True,
+    )
+    # Apenas admin/mesa podem iniciar gravações.
+    pode_gravar = papel_atual in ('Administrador', 'Super Administrador') or \
+        MembroMesa.objects.filter(assembleia=assembleia, usuario_id=usuario_id).exists()
 
     elegivel, _ = _verificar_elegibilidade(usuario_id)
 
     context = {
         'usuario': _usuario(request),
         'nome': _usuario_nome(request),
-        'papel': _usuario_papel(request),
+        'papel': papel_atual,
         'active_menu': 'Governanca',
         'assembleia': assembleia,
         'pautas': assembleia.pautas.with_vote_counts(),
@@ -626,14 +641,18 @@ def sala_assembleia(request, pk):
         'minhas_procuracao': minhas_procuracao,
         'pautas_ja_votadas': pautas_ja_votadas,
         'pautas_voto_delegado': pautas_voto_delegado,
-        'livekit_token': livekit_token,
-        'livekit_url': settings.LIVEKIT_URL,
+        'webrtc_token': webrtc_token,
+        'webrtc_url': settings.WEBRTC_SIGNALING_URL,
+        'webrtc_room': assembleia.webrtc_room,
+        'recording_enabled': settings.RECORDINGS_ENABLED,
+        'pode_gravar': pode_gravar,
+        'gravacao': assembleia,
         'ws_url': f'{"ws" if not request.is_secure() else "wss"}://{request.get_host()}/ws/assembleia/{pk}/',
         'presentes': assembleia.presencas.filter(presente_em__isnull=False).select_related('usuario'),
         'mesa': MembroMesa.objects.filter(assembleia=assembleia).select_related('usuario'),
         'despachantes': Usuario.objects.filter(
             papel='Despachante Oficial', status='Ativo'
-        ).exclude(id=usuario_id) if _usuario_papel(request) in ('Administrador', 'Super Administrador') else [],
+        ).exclude(id=usuario_id) if papel_atual in ('Administrador', 'Super Administrador') else [],
         'elegivel': elegivel,
     }
     return render(request, 'governanca/sala_assembleia.html', context)
@@ -1345,6 +1364,13 @@ def api_concluir_assembleia(request, pk):
     )
 
     _notificar_para_papel(['Super Administrador', 'Administrador'], 'resultado_publicado', f'Assembleia Concluida: {assembleia.titulo}', 'Os resultados já estão disponíveis.', f'/governanca/assembleia/{assembleia.pk}/')
+    # Avisa a sala (inclui o anfitrião) para finalizar a gravação em curso.
+    _broadcast_ws(assembleia.pk, 'broadcast_chat', {
+        'action': 'assembleia_encerrada',
+        'assembleia_id': assembleia.pk,
+        'titulo': assembleia.titulo,
+        'message': 'Assembleia concluída.',
+    })
     _log_assembleia(assembleia.id, request.session['usuario_id'], 'assembleia_concluida', {
         'hash': assembleia.hash_integridade,
         'total_pautas': assembleia.total_pautas,
@@ -1777,208 +1803,304 @@ def api_chat_historico(request, pk):
     return JsonResponse({'mensagens': lista})
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-# API - LiveKit Token & Control
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ====================================================================
+# API - WebRTC (SFU mediasoup) & Gravacao de Streaming (Cloudinary)
+# ====================================================================
 
-def _livekit_rest_call(method, body=None):
-    host = settings.LIVEKIT_URL.replace('wss://', 'https://').replace('ws://', 'http://')
-    api_key = settings.LIVEKIT_API_KEY
-    api_secret = settings.LIVEKIT_API_SECRET
-    header = {'alg': 'HS256', 'typ': 'JWT'}
-    now = int(__import__('time').time())
-    payload = {
-        'iss': api_key,
-        'nbf': now - 10,
-        'exp': now + 3600,
-        'video': {'roomCreate': True, 'roomAdmin': True},
-    }
-    header_b64 = __import__('base64').urlsafe_b64encode(
-        json.dumps(header).encode()).rstrip(b'=').decode()
-    payload_b64 = __import__('base64').urlsafe_b64encode(
-        json.dumps(payload).encode()).rstrip(b'=').decode()
-    sig = __import__('hmac').new(
-        api_secret.encode(), f'{header_b64}.{payload_b64}'.encode(),
-        __import__('hashlib').sha256).digest()
-    sig_b64 = __import__('base64').urlsafe_b64encode(sig).rstrip(b'=').decode()
-    token = f'{header_b64}.{payload_b64}.{sig_b64}'
+def _cloudinary_sign(params):
+    """Assinatura (SHA-1) dos parametros de upload do Cloudinary.
 
-    url = f'{host}/twirp/livekit.RoomService/{method}'
+    Assina todos os campos excepto file/api_key/cloud_name/resource_type,
+    pela ordem alfabetica das chaves, terminando com o api_secret.
+    """
+    import hashlib
+    to_sign = '&'.join(
+        f'{k}={params[k]}' for k in sorted(params)
+        if params[k] is not None and params[k] != ''
+    )
+    return hashlib.sha1((to_sign + settings.CLOUDINARY_API_SECRET).encode()).hexdigest()
+
+
+def _cloudinary_upload_url(resource_type='video'):
+    """Endpoint de upload directo do Cloudinary (usado pelo browser)."""
+    return (
+        f'https://api.cloudinary.com/v1_1/{settings.CLOUDINARY_CLOUD_NAME}'
+        f'/{resource_type}/upload'
+    )
+
+
+def _cloudinary_attachment_url(url, filename):
+    """Converte uma URL de entrega do Cloudinary numa URL de descarga (fl_attachment).
+
+    O nome do ficheiro nao deve incluir a extensao: o Cloudinary acrescenta-a
+    automaticamente. Incluir '.webm' no nome provoca HTTP 400 (Bad Request).
+    """
+    marker = '/video/upload/'
+    i = url.find(marker)
+    if i < 0:
+        return url
+    nome = urllib.parse.quote(filename)
+    return f'{url[:i + len(marker)]}fl_attachment:{nome}/{url[i + len(marker):]}'
+
+
+def _cloudinary_destroy(public_id):
+    """Elimina um asset no Cloudinary (best-effort). Devolve True se eliminado."""
+    if not public_id or not settings.RECORDINGS_ENABLED:
+        return False
     try:
         import requests
-        r = requests.post(url, json=body or {},
-                          headers={'Authorization': f'Bearer {token}',
-                                   'Content-Type': 'application/json'},
-                          timeout=5)
-        return r.json() if r.status_code < 300 else {'error': r.text}
-    except Exception as e:
-        return {'error': str(e)}
+        timestamp = int(time.time())
+        signature = _cloudinary_sign({'public_id': public_id, 'timestamp': timestamp})
+        resp = requests.post(
+            f'https://api.cloudinary.com/v1_1/{settings.CLOUDINARY_CLOUD_NAME}/video/destroy',
+            data={
+                'public_id': public_id,
+                'timestamp': timestamp,
+                'api_key': settings.CLOUDINARY_API_KEY,
+                'signature': signature,
+            },
+            timeout=20,
+        )
+        return resp.status_code == 200
+    except Exception:
+        logger.warning('Falha ao eliminar asset Cloudinary (%s)', public_id, exc_info=True)
+        return False
 
 
-@require_http_methods(['POST'])
-@_requer_login
-def api_livekit_mute(request):
-    """Muta ou remove um participante do LiveKit."""
-    if _usuario_papel(request) not in ('Administrador', 'Super Administrador'):
-        return JsonResponse({'status': 'error', 'message': 'Apenas administradores.'}, status=403)
-    data = json.loads(request.body)
-    room = data.get('room', '')
-    identity = data.get('identity', '')
-    acao = data.get('acao', 'mute')
-    if not room or not identity:
-        return JsonResponse({'status': 'error', 'message': 'Room e identity obrigatórios.'}, status=400)
+def _gravacao_normalizar(assembleia):
+    """Marca como 'Erro' gravacoes presas em 'Gravando' (ex.: browser fechado).
 
-    if acao == 'mute':
-        resp = _livekit_rest_call('MutePublishedTrack', {
-            'room': room, 'identity': identity,
-        })
-    elif acao == 'unmute':
-        resp = _livekit_rest_call('UpdateParticipant', {
-            'room': room, 'identity': identity,
-            'permission': {'canPublish': True, 'canSubscribe': True},
-        })
-    elif acao == 'remove':
-        resp = _livekit_rest_call('RemoveParticipant', {
-            'room': room, 'identity': identity,
-        })
-    elif acao in ('camera_off', 'camera_on'):
-        participants = _livekit_rest_call('ListParticipants', {'room': room})
-        track_sid = None
-        for p in participants.get('participants', []):
-            if p.get('identity') == identity:
-                for track in p.get('tracks', []):
-                    if track.get('type') == 'video' and track.get('kind') == 'video' or track.get('source') == 'camera':
-                        track_sid = track.get('sid')
-                        break
-                break
-        if acao == 'camera_off' and track_sid:
-            resp = _livekit_rest_call('MutePublishedTrack', {
-                'room': room, 'identity': identity, 'track_sid': track_sid,
-            })
-        elif acao == 'camera_on':
-            resp = _livekit_rest_call('UpdateParticipant', {
-                'room': room, 'identity': identity,
-                'permission': {'canPublish': True, 'canSubscribe': True},
-            })
-            if 'error' not in resp:
-                resp = {'status': 'ok', 'info': 'Permissão reativada. Participante precisa ligar a câmara manualmente.'}
-        else:
-            resp = {'error': 'Track de vídeo não encontrado'}
+    Evita que a assembleia fique eternamente 'a gravar'. Numa assembleia já
+    concluída a gravacao deveria ter sido finalizada no encerramento; passado
+    pouco tempo (tempo maximo do cliente para finalizar + enviar), um 'Gravando'
+    residual significa que o upload nunca chegou ao servidor. Enquanto em curso,
+    usa-se um limite folgado.
+    """
+    if assembleia.gravacao_status != 'Gravando' or not assembleia.gravacao_iniciada_em:
+        return
+    if assembleia.status == 'Concluida':
+        # Conta a partir do encerramento: uma gravacao longa (iniciada ha horas)
+        # nao deve ser marcada como erro so porque a assembleia terminou agora.
+        referencia = assembleia.data_encerramento or assembleia.gravacao_iniciada_em
+        limite = timedelta(minutes=5)
     else:
-        return JsonResponse({'status': 'error', 'message': 'Ação inválida.'}, status=400)
+        referencia = assembleia.gravacao_iniciada_em
+        limite = timedelta(hours=6)
+    if timezone.now() - referencia > limite:
+        assembleia.gravacao_status = 'Erro'
+        assembleia.save(update_fields=['gravacao_status'])
 
-    if 'error' in resp:
-        return JsonResponse({'status': 'error', 'message': resp['error']}, status=500)
-    return JsonResponse({'status': 'ok'})
+
+def _pode_gerir_gravacao(request, assembleia):
+    """Admin/Super Admin ou membro da mesa da assembleia."""
+    if _usuario_papel(request) in ('Administrador', 'Super Administrador'):
+        return True
+    usuario_id = request.session.get('usuario_id')
+    return MembroMesa.objects.filter(assembleia=assembleia, usuario_id=usuario_id).exists()
 
 
 @_requer_login
-def api_livekit_participants(request):
-    """Lista participantes ativos numa sala LiveKit."""
-    room = request.GET.get('room', '')
-    if not room:
-        return JsonResponse({'status': 'error', 'message': 'Room obrigatória.'}, status=400)
-    resp = _livekit_rest_call('ListParticipants', {'room': room})
-    if 'error' in resp:
-        return JsonResponse({'status': 'error', 'participants': [], 'message': resp['error']})
-    participants = resp.get('participants', [])
+def api_webrtc_token(request):
+    """Token WebRTC fresco (sessao deslizante) + URL de sinalizacao do SFU."""
+    pk = request.GET.get('assembleia_id') or request.GET.get('pk')
+    assembleia = get_object_or_404(Assembleia, pk=pk)
+    if not assembleia.webrtc_room:
+        assembleia.webrtc_room = f'assembleia_{assembleia.pk}'
+        assembleia.save(update_fields=['webrtc_room'])
+    papel = _usuario_papel(request)
+    pode_publicar = papel in ('Administrador', 'Super Administrador', 'Despachante Oficial')
+    token = _webrtc_token(
+        assembleia.webrtc_room,
+        request.session.get('usuario_id'),
+        _usuario_nome(request),
+        papel,
+        can_publish=pode_publicar,
+        can_subscribe=True,
+    )
     return JsonResponse({
         'status': 'ok',
-        'participants': [{
-            'identity': p.get('identity', ''),
-            'name': p.get('name', ''),
-            'isMuted': p.get('isMuted', False),
-            'joinedAt': p.get('joinedAt', ''),
-            'tracks': [{
-                'sid': t.get('sid'),
-                'type': t.get('type'),
-                'source': t.get('source'),
-                'muted': t.get('muted', False),
-                'kind': t.get('kind'),
-            } for t in p.get('tracks', [])],
-            'camera_muted': any(
-                t.get('muted', False)
-                for t in p.get('tracks', [])
-                if t.get('type') in ('video',) or t.get('kind') == 'video'
-            ),
-            'audio_muted': any(
-                t.get('muted', False)
-                for t in p.get('tracks', [])
-                if t.get('type') in ('audio',) or t.get('kind') == 'audio'
-            ),
-        } for p in participants],
-    })
-
-
-@_requer_login
-def api_livekit_token(request):
-    room = request.GET.get('room', '')
-    identity = _usuario_nome(request)
-    token = _livekit_token(room, identity)
-    return JsonResponse({
         'token': token,
-        'url': settings.LIVEKIT_URL,
-        'room': room,
-        'identity': identity,
+        'url': settings.WEBRTC_SIGNALING_URL,
+        'room': assembleia.webrtc_room,
+        'canPublish': pode_publicar,
     })
 
 
+@require_http_methods(['POST'])
 @_requer_login
-def api_livekit_refresh_token(request):
-    """Refreshes the LiveKit token (extends session)."""
-    room = request.GET.get('room', '')
-    if not room:
-        return JsonResponse({'status': 'error', 'message': 'Room obrigatória.'}, status=400)
-    identity = _usuario_nome(request)
-    token = _livekit_token(room, identity)
-    return JsonResponse({'token': token, 'identity': identity})
+def api_recording_iniciar(request):
+    """Inicia a gravacao do streaming e devolve os parametros de upload (Cloudinary)."""
+    if not settings.RECORDINGS_ENABLED:
+        return JsonResponse(
+            {'status': 'error', 'message': 'Gravacao nao configurada (Cloudinary).'},
+            status=503,
+        )
+    try:
+        body = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({'status': 'error', 'message': 'JSON invalido.'}, status=400)
+    assembleia = get_object_or_404(Assembleia, pk=body.get('assembleia_id'))
+    if not _pode_gerir_gravacao(request, assembleia):
+        return JsonResponse({'status': 'error', 'message': 'Sem permissao para gravar.'}, status=403)
+    # A gravação só faz sentido enquanto a assembleia estiver em curso.
+    if assembleia.status != 'Em Curso':
+        return JsonResponse(
+            {'status': 'error', 'message': 'Só é possível gravar uma assembleia em curso.'},
+            status=400,
+        )
+
+    # Elimina o asset da gravacao anterior (evita ficheiros orfaos no Cloudinary).
+    if assembleia.gravacao_storage_key:
+        _cloudinary_destroy(assembleia.gravacao_storage_key)
+
+    ts = timezone.now().strftime('%Y%m%d_%H%M%S')
+    folder = f'{settings.CLOUDINARY_FOLDER}/assembleias/{assembleia.pk}'
+    public_id = ts
+    timestamp = int(time.time())
+    signature = _cloudinary_sign({'folder': folder, 'public_id': public_id, 'timestamp': timestamp})
+
+    assembleia.gravacao_status = 'Gravando'
+    assembleia.gravacao_storage_key = f'{folder}/{public_id}'
+    assembleia.gravacao_url = ''
+    assembleia.gravacao_iniciada_em = timezone.now()
+    assembleia.gravacao_concluida_em = None
+    assembleia.gravacao_tamanho = None
+    assembleia.gravacao_duracao = None
+    assembleia.gravacao_por = getattr(request, 'usuario_obj', None)
+    assembleia.save(update_fields=[
+        'gravacao_status', 'gravacao_storage_key', 'gravacao_url', 'gravacao_iniciada_em',
+        'gravacao_concluida_em', 'gravacao_tamanho', 'gravacao_duracao', 'gravacao_por',
+    ])
+    _broadcast_ws(assembleia.pk, 'broadcast_gravacao', {
+        'action': 'gravacao_estado', 'status': 'Gravando',
+    })
+    _log_assembleia(assembleia.pk, request.session.get('usuario_id'), 'recording_iniciar', {
+        'storage_key': assembleia.gravacao_storage_key,
+    }, ip=_get_client_ip(request))
+    return JsonResponse({
+        'status': 'ok',
+        'cloud_name': settings.CLOUDINARY_CLOUD_NAME,
+        'api_key': settings.CLOUDINARY_API_KEY,
+        'upload_url': _cloudinary_upload_url('video'),
+        'timestamp': timestamp,
+        'signature': signature,
+        'folder': folder,
+        'public_id': public_id,
+        'storage_key': f'{folder}/{public_id}',
+    })
 
 
 @require_http_methods(['POST'])
 @_requer_login
-def api_recording_start(request):
-    """Inicia gravação da assembleia via LiveKit Egress."""
-    if _usuario_papel(request) not in ('Administrador', 'Super Administrador'):
-        return JsonResponse({'status': 'error', 'message': 'Apenas administradores.'}, status=403)
+def api_recording_concluir(request):
+    """Finaliza a gravacao e guarda os metadados (duracao, tamanho, URL de entrega)."""
     try:
         body = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({'status': 'error', 'message': 'JSON inválido.'}, status=400)
-    room = body.get('room', '')
-    assembleia_id = body.get('assembleia_id', '')
-    if not room:
-        return JsonResponse({'status': 'error', 'message': 'Room obrigatória.'}, status=400)
-    # Chama o Egress do LiveKit para iniciar gravação
-    payload = {
-        'room_name': room,
-        'output': {
-            'file_type': 'mp4',
-            'filepath': f'/recordings/{room}_{int(time.time())}.mp4',
-        },
-    }
-    resp = _livekit_rest_call('Egress.StartRoomCompositeEgress', payload)
-    if 'error' in resp:
-        return JsonResponse({'status': 'error', 'message': resp['error']}, status=500)
-    egress_id = resp.get('egress_id', '')
-    return JsonResponse({'status': 'ok', 'egress_id': egress_id})
+        return JsonResponse({'status': 'error', 'message': 'JSON invalido.'}, status=400)
+    assembleia = get_object_or_404(Assembleia, pk=body.get('assembleia_id'))
+    if not _pode_gerir_gravacao(request, assembleia):
+        return JsonResponse({'status': 'error', 'message': 'Sem permissao.'}, status=403)
+
+    assembleia.gravacao_status = 'Erro' if body.get('erro') else 'Disponivel'
+    try:
+        assembleia.gravacao_duracao = int(body.get('duracao') or 0) or None
+        assembleia.gravacao_tamanho = int(body.get('tamanho') or 0) or None
+    except (TypeError, ValueError):
+        assembleia.gravacao_duracao = None
+        assembleia.gravacao_tamanho = None
+    if body.get('public_id'):
+        assembleia.gravacao_storage_key = body['public_id']
+    if body.get('url'):
+        assembleia.gravacao_url = body['url']
+    assembleia.gravacao_concluida_em = timezone.now()
+    assembleia.save(update_fields=[
+        'gravacao_status', 'gravacao_duracao', 'gravacao_tamanho',
+        'gravacao_storage_key', 'gravacao_url', 'gravacao_concluida_em',
+    ])
+    _broadcast_ws(assembleia.pk, 'broadcast_gravacao', {
+        'action': 'gravacao_estado', 'status': assembleia.gravacao_status,
+    })
+    _log_assembleia(assembleia.pk, request.session.get('usuario_id'), 'recording_concluir', {
+        'estado': assembleia.gravacao_status,
+        'tem_url': bool(assembleia.gravacao_url),
+        'tamanho': assembleia.gravacao_tamanho,
+        'duracao': assembleia.gravacao_duracao,
+    }, ip=_get_client_ip(request))
+    return JsonResponse({'status': 'ok', 'estado': assembleia.gravacao_status})
+
+
+@_requer_login
+def api_recording_download(request, pk):
+    """Devolve a URL de entrega (ver/descarregar) da gravacao no Cloudinary."""
+    assembleia = get_object_or_404(Assembleia, pk=pk)
+    if not assembleia.gravacao_url or assembleia.gravacao_status != 'Disponivel':
+        return JsonResponse({'status': 'error', 'message': 'Gravacao indisponivel.'}, status=404)
+    descarregar = request.GET.get('download') == '1'
+    url = assembleia.gravacao_url
+    if descarregar:
+        nome = ''.join(c for c in assembleia.titulo if c.isalnum() or c in ' -_').strip() or f'assembleia-{pk}'
+        url = _cloudinary_attachment_url(url, nome)
+    return JsonResponse({'status': 'ok', 'url': url, 'download': descarregar})
+
+
+@_requer_login
+def api_recording_listar(request, pk):
+    """Estado/metadados da gravacao de uma assembleia (para despachantes e mesa)."""
+    assembleia = get_object_or_404(Assembleia, pk=pk)
+    _gravacao_normalizar(assembleia)
+    gravacao = None
+    if assembleia.gravacao_storage_key:
+        gravacao = {
+            'status': assembleia.gravacao_status,
+            'disponivel': assembleia.gravacao_status == 'Disponivel',
+            'duracao': assembleia.gravacao_duracao,
+            'tamanho': assembleia.gravacao_tamanho,
+            'iniciada_em': assembleia.gravacao_iniciada_em.isoformat() if assembleia.gravacao_iniciada_em else None,
+            'concluida_em': assembleia.gravacao_concluida_em.isoformat() if assembleia.gravacao_concluida_em else None,
+        }
+    return JsonResponse({
+        'status': 'ok',
+        'recording_enabled': settings.RECORDINGS_ENABLED,
+        'gravacao': gravacao,
+    })
 
 
 @require_http_methods(['POST'])
 @_requer_login
-def api_recording_stop(request):
-    """Para a gravação da assembleia."""
-    if _usuario_papel(request) not in ('Administrador', 'Super Administrador'):
-        return JsonResponse({'status': 'error', 'message': 'Apenas administradores.'}, status=403)
-    try:
-        body = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({'status': 'error', 'message': 'JSON inválido.'}, status=400)
-    egress_id = body.get('egress_id', '')
-    if not egress_id:
-        return JsonResponse({'status': 'error', 'message': 'egress_id obrigatório.'}, status=400)
-    resp = _livekit_rest_call('Egress.StopEgress', {'egress_id': egress_id})
-    if 'error' in resp:
-        return JsonResponse({'status': 'error', 'message': resp['error']}, status=500)
+def api_recording_apagar(request, pk):
+    """Apaga a gravacao: elimina o asset no Cloudinary e limpa os metadados."""
+    assembleia = get_object_or_404(Assembleia, pk=pk)
+    if not _pode_gerir_gravacao(request, assembleia):
+        return JsonResponse({'status': 'error', 'message': 'Sem permissao para apagar.'}, status=403)
+    _gravacao_normalizar(assembleia)
+    if assembleia.gravacao_status == 'Gravando':
+        return JsonResponse(
+            {'status': 'error', 'message': 'Pare a gravacao antes de a apagar.'}, status=409,
+        )
+    if not assembleia.gravacao_storage_key and not assembleia.gravacao_url:
+        return JsonResponse({'status': 'error', 'message': 'Nao existe gravacao para apagar.'}, status=404)
+
+    # Elimina o asset remoto no Cloudinary (best-effort; ignora falha se ja nao existir)
+    if assembleia.gravacao_storage_key:
+        _cloudinary_destroy(assembleia.gravacao_storage_key)
+
+    assembleia.gravacao_status = ''
+    assembleia.gravacao_storage_key = ''
+    assembleia.gravacao_url = ''
+    assembleia.gravacao_duracao = None
+    assembleia.gravacao_tamanho = None
+    assembleia.gravacao_iniciada_em = None
+    assembleia.gravacao_concluida_em = None
+    assembleia.gravacao_por = None
+    assembleia.save(update_fields=[
+        'gravacao_status', 'gravacao_storage_key', 'gravacao_url',
+        'gravacao_duracao', 'gravacao_tamanho', 'gravacao_iniciada_em',
+        'gravacao_concluida_em', 'gravacao_por',
+    ])
+    _broadcast_ws(assembleia.pk, 'broadcast_gravacao', {
+        'action': 'gravacao_estado', 'status': '',
+    })
     return JsonResponse({'status': 'ok'})
 
 
@@ -2032,7 +2154,7 @@ def api_assembleia_dados(request, pk):
             'quorum_minimo': a.quorum_minimo,
             'total_eleitores': a.total_eleitores,
             'presentes_count': a.presentes_count,
-            'livekit_room': a.livekit_room,
+            'webrtc_room': a.webrtc_room,
         },
         'ata': {
             'id': primeira_ata.id,

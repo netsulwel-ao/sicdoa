@@ -49,15 +49,15 @@ urlpatterns = [
     path('api/assembleia/<int:pk>/publicar-ata/', views.api_publicar_ata, name='governanca_api_publicar_ata'),
     path('api/ata/<int:pk>/assinar/', views.api_assinar_ata, name='governanca_api_assinar_ata'),
 
-    # LiveKit Token & Control
-    path('api/livekit/token/', views.api_livekit_token, name='governanca_api_livekit_token'),
-    path('api/livekit/refresh-token/', views.api_livekit_refresh_token, name='governanca_api_livekit_refresh'),
-    path('api/livekit/mute/', views.api_livekit_mute, name='governanca_api_livekit_mute'),
-    path('api/livekit/participants/', views.api_livekit_participants, name='governanca_api_livekit_participants'),
+    # WebRTC (SFU mediasoup) — token de sinalização
+    path('api/webrtc/token/', views.api_webrtc_token, name='governanca_api_webrtc_token'),
 
-    # API: Recording
-    path('api/recording/start/', views.api_recording_start, name='governanca_api_recording_start'),
-    path('api/recording/stop/', views.api_recording_stop, name='governanca_api_recording_stop'),
+    # API: Gravação de streaming (Cloudinary)
+    path('api/recording/iniciar/', views.api_recording_iniciar, name='governanca_api_recording_iniciar'),
+    path('api/recording/concluir/', views.api_recording_concluir, name='governanca_api_recording_concluir'),
+    path('api/assembleia/<int:pk>/recording/listar/', views.api_recording_listar, name='governanca_api_recording_listar'),
+    path('api/assembleia/<int:pk>/recording/download/', views.api_recording_download, name='governanca_api_recording_download'),
+    path('api/assembleia/<int:pk>/recording/apagar/', views.api_recording_apagar, name='governanca_api_recording_apagar'),
 
     # API: Sala (dados auxiliares)
     path('api/assembleia/<int:pk>/dados/', views.api_assembleia_dados, name='governanca_api_assembleia_dados'),

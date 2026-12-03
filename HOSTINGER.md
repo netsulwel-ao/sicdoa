@@ -129,9 +129,16 @@ REDIS_URL_CHANNELS=redis://localhost:6379/2
 EMAIL_HOST_USER=amanhademanda65@gmail.com
 EMAIL_HOST_PASSWORD=senha_de_app_do_gmail
 
-LIVEKIT_URL=
-LIVEKIT_API_KEY=
-LIVEKIT_API_SECRET=
+# WebRTC (SFU mediasoup auto-hospedado) — ver secção 10.1
+WEBRTC_SIGNALING_URL=wss://seu-dominio.com/mediasoup/ws
+WEBRTC_JWT_SECRET=mesmo_segredo_do_mediasoup_env
+WEBRTC_TOKEN_TTL=7200
+
+# Cloudinary (gravações de streaming)
+CLOUDINARY_CLOUD_NAME=seu_cloud_name
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+CLOUDINARY_FOLDER=sicdoa-gravacoes
 ```
 
 Para gerar uma SECRET_KEY segura:
@@ -209,6 +216,40 @@ EnvironmentFile=/var/www/sicdoa/.env
 WantedBy=multi-user.target
 ```
 
+### `/etc/systemd/system/sicdoa-mediasoup.service`
+
+Serviço Node.js do SFU WebRTC (substitui o LiveKit). Ver `mediasoup-server/`.
+
+```ini
+[Unit]
+Description=SICDOA mediasoup SFU (WebRTC / streaming de assembleias)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/sicdoa/mediasoup-server
+EnvironmentFile=/var/www/sicdoa/mediasoup-server/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Instalação do serviço (Node ≥ 18):
+
+```bash
+cd /var/www/sicdoa/mediasoup-server
+cp .env.example .env
+# editar .env: MEDIASOUP_ANNOUNCED_IP=<IP público> e
+#              WEBRTC_JWT_SECRET=<igual ao Django WEBRTC_JWT_SECRET>
+npm install --omit=dev
+cp sicdoa-mediasoup.service /etc/systemd/system/
+```
+
 ### Ativar todos os services
 
 ```bash
@@ -216,6 +257,7 @@ systemctl daemon-reload
 systemctl enable --now sicdoa-daphne
 systemctl enable --now sicdoa-celery-worker
 systemctl enable --now sicdoa-celery-beat
+systemctl enable --now sicdoa-mediasoup
 ```
 
 ## 11. Configurar Nginx como proxy reverso
@@ -256,6 +298,19 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 86400;
     }
+
+    # Sinalização WebRTC do mediasoup (SFU auto-hospedado)
+    location /mediasoup/ws {
+        proxy_pass http://127.0.0.1:4443/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+    }
 }
 ```
 
@@ -277,8 +332,16 @@ certbot --nginx -d seu-dominio.com -d www.seu-dominio.com
 ufw allow 22/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
+
+# Média WebRTC do mediasoup (RTP/RTCP) — abrir o intervalo UDP e TCP
+ufw allow 40000:40100/udp
+ufw allow 40000:40100/tcp
+
 ufw enable
 ```
+
+> A sinalização do mediasoup (4443) fica atrás do Nginx (443), por isso **não** precisa de ser exposta.
+> O intervalo `40000-40100` deve coincidir com `RTC_MIN_PORT`/`RTC_MAX_PORT` do `mediasoup-server/.env`.
 
 ## 13. Verificar logs
 
@@ -286,6 +349,7 @@ ufw enable
 journalctl -u sicdoa-daphne -f
 journalctl -u sicdoa-celery-worker -f
 journalctl -u sicdoa-celery-beat -f
+journalctl -u sicdoa-mediasoup -f
 ```
 
 ## Observações importantes
@@ -294,6 +358,7 @@ journalctl -u sicdoa-celery-beat -f
 - O MySQL precisa estar rodando antes do Daphne
 - Os arquivos `~WRL4012.tmp` e `Untitled` contêm credenciais Gmail — **remova-os do servidor** e use senha de app do Gmail
 - O `apscheduler.db` será recriado automaticamente após o migrate
-- Se for usar LiveKit, configure um servidor LiveKit separado e preencha as variáveis `LIVEKIT_*`
+- **Streaming das assembleias**: usa **WebRTC** com o SFU **mediasoup auto-hospedado** (`mediasoup-server/`). Configure `WEBRTC_SIGNALING_URL`, `WEBRTC_JWT_SECRET` (igual ao `mediasoup-server/.env`) e `MEDIASOUP_ANNOUNCED_IP`; abra o intervalo RTP `40000-40100` (UDP+TCP) no firewall.
+- **Gravações de streaming**: guardadas no **Cloudinary**. Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` (ou a forma compacta `CLOUDINARY_URL=cloudinary://<key>:<secret>@<cloud_name>`); o módulo de gravação só é activado quando as credenciais estão presentes.
 - Para entrar no MySQL como root use `sudo mysql -u root` (devido ao `auth_socket`)
 - Sempre active o ambiente virtual com `source venv/bin/activate` antes de comandos Python/Django

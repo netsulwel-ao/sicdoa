@@ -18,6 +18,9 @@ build/
 dist/
 *.egg-info/
 
+# Node.js (mediasoup-server)
+node_modules/
+
 # Django specific
 *.log
 local_settings.py

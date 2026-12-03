@@ -231,10 +231,13 @@ if REDIS_ENABLED:
     SESSION_CACHE_ALIAS = 'default'
 else:
     SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
-SESSION_COOKIE_AGE = 3600  # 1 hora
+SESSION_COOKIE_AGE = 3600  # 1 hora (renovada a cada pedido — sessão deslizante)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
-SESSION_SAVE_EVERY_REQUEST = False
+# Sessão resistente: revalida/renova o cookie a cada pedido, de modo a que
+# utilizadores em reunião (WebSocket + heartbeats) não sejam expulsos.
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 
 # Email
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -281,10 +284,31 @@ AGT_CALLBACK_PROCESSAR_IMEDIATO = os.environ.get(
 # Número máximo de tentativas de processamento de um evento da fila.
 AGT_CALLBACK_MAX_TENTATIVAS = int(os.environ.get('AGT_CALLBACK_MAX_TENTATIVAS', '5'))
 
-# LiveKit — videoconferência para plenário virtual
-LIVEKIT_URL = os.environ.get('LIVEKIT_URL', '')
-LIVEKIT_API_KEY = os.environ.get('LIVEKIT_API_KEY', '')
-LIVEKIT_API_SECRET = os.environ.get('LIVEKIT_API_SECRET', '')
+# ── WebRTC — SFU mediasoup auto-hospedado (plenário virtual) ────────
+# URL de sinalização do serviço mediasoup (via Nginx). Ex.: wss://dominio/mediasoup/ws
+WEBRTC_SIGNALING_URL = os.environ.get('WEBRTC_SIGNALING_URL', '')
+# Segredo partilhado (HS256) entre Django e o serviço mediasoup para assinar/validar tokens.
+WEBRTC_JWT_SECRET = os.environ.get('WEBRTC_JWT_SECRET', SECRET_KEY)
+WEBRTC_TOKEN_TTL = int(os.environ.get('WEBRTC_TOKEN_TTL', '7200'))
+
+# ── Cloudinary — armazenamento das gravações de streaming ────────────
+# Painel: https://cloudinary.com/console  (upload directo assinado pelo browser)
+CLOUDINARY_URL = os.environ.get('CLOUDINARY_URL', '')
+CLOUDINARY_CLOUD_NAME = os.environ.get('CLOUDINARY_CLOUD_NAME', '')
+CLOUDINARY_API_KEY = os.environ.get('CLOUDINARY_API_KEY', '')
+CLOUDINARY_API_SECRET = os.environ.get('CLOUDINARY_API_SECRET', '')
+# Suporta a forma compacta cloudinary://<api_key>:<api_secret>@<cloud_name>
+if CLOUDINARY_URL and not (CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET):
+    from urllib.parse import urlparse
+    _cu = urlparse(CLOUDINARY_URL)
+    CLOUDINARY_CLOUD_NAME = CLOUDINARY_CLOUD_NAME or (_cu.hostname or '')
+    CLOUDINARY_API_KEY = CLOUDINARY_API_KEY or (_cu.username or '')
+    CLOUDINARY_API_SECRET = CLOUDINARY_API_SECRET or (_cu.password or '')
+# Pasta no Cloudinary onde as gravações são guardadas.
+CLOUDINARY_FOLDER = os.environ.get('CLOUDINARY_FOLDER', 'sicdoa-gravacoes')
+RECORDINGS_ENABLED = bool(
+    CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET
+)
 
 # ── Celery (tarefas assíncronas) ───────────────────────────────────
 if REDIS_ENABLED:

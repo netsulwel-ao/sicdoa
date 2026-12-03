@@ -1,0 +1,17 @@
+[Unit]
+Description=SICDOA mediasoup SFU (WebRTC / streaming de assembleias)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/sicdoa/mediasoup-server
+EnvironmentFile=/var/www/sicdoa/mediasoup-server/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+# Limites de ficheiros abertos (cada participante abre vários sockets UDP)
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

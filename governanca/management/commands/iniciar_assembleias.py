@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from governanca.models import Assembleia
-from governanca.views import _livekit_token, _enviar_convocatorias_email
+from governanca.views import _enviar_convocatorias_email
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 
@@ -24,10 +24,10 @@ class Command(BaseCommand):
             # Enviar convocatórias por email
             _enviar_convocatorias_email(a)
 
-            # Gerar LiveKit room se vazio
-            if not a.livekit_room:
-                a.livekit_room = f'assembleia_{a.pk}'
-                a.save(update_fields=['livekit_room'])
+            # Gerar sala WebRTC se vazio
+            if not a.webrtc_room:
+                a.webrtc_room = f'assembleia_{a.pk}'
+                a.save(update_fields=['webrtc_room'])
 
             # Notificar via WebSocket se possível
             try:

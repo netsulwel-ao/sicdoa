@@ -34,7 +34,29 @@ class Assembleia(models.Model):
     local = models.CharField(max_length=300, blank=True, default='Sala Virtual CDOA')
 
     link_streaming = models.CharField(max_length=500, blank=True, default='')
-    livekit_room = models.CharField(max_length=100, blank=True, default='')
+    webrtc_room = models.CharField(max_length=100, blank=True, default='')
+
+    # ── Gravação do streaming (WebRTC Recording) ────────────────────
+    GRAVACAO_STATUS = [
+        ('', 'Sem gravação'),
+        ('Gravando', 'Gravando'),
+        ('Processando', 'Processando'),
+        ('Disponivel', 'Disponível'),
+        ('Erro', 'Erro'),
+    ]
+    gravacao_status = models.CharField(
+        max_length=20, choices=GRAVACAO_STATUS, blank=True, default='', db_index=True
+    )
+    gravacao_storage_key = models.CharField(max_length=500, blank=True, default='')
+    gravacao_url = models.CharField(max_length=700, blank=True, default='')
+    gravacao_duracao = models.IntegerField(null=True, blank=True, help_text='Duração em segundos')
+    gravacao_tamanho = models.BigIntegerField(null=True, blank=True, help_text='Tamanho em bytes')
+    gravacao_iniciada_em = models.DateTimeField(null=True, blank=True)
+    gravacao_concluida_em = models.DateTimeField(null=True, blank=True)
+    gravacao_por = models.ForeignKey(
+        'users.Usuario', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='gravacoes_assembleia',
+    )
 
     status = models.CharField(max_length=20, choices=STATUS, default='Agendada', db_index=True)
 

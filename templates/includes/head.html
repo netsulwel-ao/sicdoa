@@ -9,6 +9,7 @@
 (function(){try{var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.classList.remove('light');}else{document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');}}catch(e){}})();
 </script>
 <title>{% block title %}CDOA Sistema{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}" />
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <link href="https://fonts.googleapis.com" rel="preconnect" />
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />

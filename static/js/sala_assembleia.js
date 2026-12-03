@@ -12,9 +12,9 @@
     USER_NOME: window.MEET_DATA?.user_nome || 'Anónimo',
     USER_ID: window.MEET_DATA?.user_id || 0,
     PAPEL: window.MEET_DATA?.papel || 'Visualizador',
-    LIVEKIT_ROOM: window.MEET_DATA?.livekit_room || '',
-    LIVEKIT_TOKEN: window.MEET_DATA?.livekit_token || '',
-    LIVEKIT_URL: window.MEET_DATA?.livekit_url || '',
+    WEBRTC_ROOM: window.MEET_DATA?.webrtc_room || '',
+    WEBRTC_TOKEN: window.MEET_DATA?.webrtc_token || '',
+    WEBRTC_URL: window.MEET_DATA?.webrtc_url || '',
     CSRF: document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
     WS_URL: window.MEET_DATA?.ws_url || '',
     MINHAS_PROCURACAO: window.MEET_DATA?.minhas_procuracao || [],
@@ -93,8 +93,8 @@
     // WebSocket
     conectarWebSocket();
 
-    // LiveKit
-    if (CONFIG.LIVEKIT_TOKEN) {
+    // WebRTC (SFU mediasoup)
+    if (CONFIG.WEBRTC_TOKEN) {
       iniciarLiveKit();
     }
 
@@ -203,6 +203,12 @@
       case 'force_cam_off':
         tratarForceCamOff(msg);
         break;
+      case 'gravacao_estado':
+        if (window.MEET_REC) window.MEET_REC.onEstado(msg.status);
+        break;
+      case 'assembleia_encerrada':
+        tratarAssembleiaEncerrada(msg);
+        break;
     }
   }
 
@@ -215,7 +221,7 @@
         if (window._lkRetryCount === undefined) window._lkRetryCount = 0;
         window._lkRetryCount++;
         if (window._lkRetryCount > 10) {
-          mostrarToast('Biblioteca LiveKit não carregou. Verifique a consola.', '#ef4444');
+          mostrarToast('Biblioteca WebRTC (mediasoup) não carregou. Verifique a consola.', '#ef4444');
           return;
         }
         setTimeout(iniciarLiveKit, 500);
@@ -257,6 +263,15 @@
         mostrarToast('Desligado da videoconferência', '#ef4444');
       });
 
+      room.on(LK.RoomEvent.Reconnecting, function() {
+        mostrarToast('A reconectar à videoconferência...', '#f59e0b');
+      });
+
+      room.on(LK.RoomEvent.Reconnected, function() {
+        state.connected = true;
+        mostrarToast('Videoconferência restabelecida', '#16a34a');
+      });
+
       room.on(LK.RoomEvent.TrackMuted, function(pub, participant) {
         if (participant && pub.kind === 'audio') {
           if (state.participantes[participant.identity]) {
@@ -290,9 +305,9 @@
         }
       });
 
-      await room.connect(CONFIG.LIVEKIT_URL, CONFIG.LIVEKIT_TOKEN);
+      await room.connect(CONFIG.WEBRTC_URL, CONFIG.WEBRTC_TOKEN);
       state.connected = true;
-      console.log('[LiveKit] Conectado à sala', CONFIG.LIVEKIT_ROOM);
+      console.log('[WebRTC] Conectado à sala', CONFIG.WEBRTC_ROOM);
 
       // Ativar mic e cam por defeito
       var localP = room.localParticipant;
@@ -1521,6 +1536,19 @@
     mostrarAvisoForcado('cam', msg.by);
   }
 
+  // A assembleia foi encerrada (manualmente ou por inactividade).
+  // Se estivermos a gravar, finalizamos e enviamos a gravação antes de sair,
+  // para que fique disponível aos despachantes.
+  function tratarAssembleiaEncerrada() {
+    mostrarToast('<i class="fas fa-flag-checkered"></i> Assembleia encerrada', '#f59e0b');
+    var redirecionar = function () { window.location.href = '/governanca/assembleias/'; };
+    if (window.MEET_REC && window.MEET_REC.estaGravando && window.MEET_REC.estaGravando()) {
+      window.MEET_REC.pararEEnviar().then(redirecionar).catch(redirecionar);
+    } else {
+      setTimeout(redirecionar, 1600);
+    }
+  }
+
   function mostrarAvisoForcado(tipo, by) {
     var texto = tipo === 'mic'
       ? '<i class="fas fa-microphone-slash"></i> O anfitrião desligou o teu microfone'
@@ -2040,17 +2068,10 @@
 
   // ── ADMIN REMOTE CONTROL ──────────────────────────────────
   function controlarParticipante(identity, acao) {
-    fetch('/governanca/api/livekit/mute/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CONFIG.CSRF },
-      body: JSON.stringify({ room: CONFIG.LIVEKIT_ROOM, identity: identity, acao: acao }),
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (data.status === 'ok') mostrarToast('Comando executado', '#22c55e');
-      else mostrarToast(data.message || 'Erro', '#ef4444');
-    })
-    .catch(function() { mostrarToast('Erro de conexão', '#ef4444'); });
+    // Moderação via WebSocket (o consumer do Django propaga force_mute/force_cam_off)
+    var action = acao === 'camera_off' ? 'force_cam_off' : 'force_mute';
+    enviarWS({ action: action, target: identity });
+    mostrarToast('Comando enviado', '#22c55e');
   }
 
   // ── UTILITIES ──────────────────────────────────────────────

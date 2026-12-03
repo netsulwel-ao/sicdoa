@@ -3,6 +3,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.shortcuts import render
+from django.views.generic import RedirectView
+from django.templatetags.static import static as static_url
 from users import views as user_views
 from users import views_session as session_views
 from rh import views_public
@@ -22,6 +24,9 @@ handler404 = _error404
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    # Favicon (evita 404 em /favicon.ico pedido pelo browser)
+    path('favicon.ico', RedirectView.as_view(url=static_url('favicon.svg'), permanent=True)),
 
     # Autenticação
     path('', user_views.login_view, name='login'),

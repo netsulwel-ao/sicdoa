@@ -513,6 +513,54 @@
 .meet-btn.meet-btn-danger:hover { background: #dc2626; }
 .meet-btn.meet-btn-warn { background: #f59e0b; color: #fff; }
 
+/* Botão "Gravações" — destacado com gradiente índigo → violeta */
+.meet-btn.meet-btn-recordings {
+  width: auto;
+  padding: 0 14px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.14);
+  box-shadow: 0 4px 16px rgba(99,102,241,0.35);
+}
+.meet-btn.meet-btn-recordings:hover {
+  background: linear-gradient(135deg, #7c82f5, #a78bfa);
+  box-shadow: 0 6px 24px rgba(139,92,246,0.55);
+  transform: translateY(-1px) scale(1.04);
+}
+.meet-btn.meet-btn-recordings:active { transform: scale(0.97); }
+.meet-btn.meet-btn-recordings i { font-size: 16px; }
+
+/* Botão "Gravar" — destaque de gravação (gradiente rubi) */
+.meet-btn.meet-btn-record {
+  width: auto;
+  padding: 0 14px;
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.14);
+  box-shadow: 0 4px 16px rgba(244,63,94,0.35);
+}
+.meet-btn.meet-btn-record:hover {
+  background: linear-gradient(135deg, #fb556f, #e8325c);
+  box-shadow: 0 6px 24px rgba(244,63,94,0.55);
+  transform: translateY(-1px) scale(1.04);
+}
+.meet-btn.meet-btn-record:active { transform: scale(0.97); }
+.meet-btn.meet-btn-record i { font-size: 16px; }
+
+/* Estado "a gravar": pulso vermelho */
+.meet-btn.meet-btn-record.meet-btn-danger {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  animation: meet-rec-pulse 1.4s ease-out infinite;
+}
+.meet-btn.meet-btn-record.meet-btn-danger:hover {
+  background: linear-gradient(135deg, #f05252, #c02222);
+}
+@keyframes meet-rec-pulse {
+  0%   { box-shadow: 0 4px 16px rgba(239,68,68,0.5), 0 0 0 0 rgba(239,68,68,0.6); }
+  70%  { box-shadow: 0 4px 16px rgba(239,68,68,0.5), 0 0 0 10px rgba(239,68,68,0); }
+  100% { box-shadow: 0 4px 16px rgba(239,68,68,0.5), 0 0 0 0 rgba(239,68,68,0); }
+}
+
 .meet-btn .btn-badge {
   position: absolute;
   top: -4px;

@@ -1,0 +1,19 @@
+{
+  "name": "sicdoa-mediasoup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SFU mediasoup auto-hospedado para o streaming (WebRTC) das assembleias do SICDOA",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "jsonwebtoken": "^9.0.2",
+    "mediasoup": "^3.14.0",
+    "ws": "^8.18.0"
+  }
+}
