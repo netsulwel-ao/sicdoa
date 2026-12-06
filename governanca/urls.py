@@ -43,6 +43,7 @@ urlpatterns = [
     path('api/assembleia/<int:pk>/iniciar/', views.api_iniciar_assembleia, name='governanca_api_iniciar'),
     path('api/assembleia/<int:pk>/concluir/', views.api_concluir_assembleia, name='governanca_api_concluir'),
     path('api/assembleia/<int:pk>/cancelar/', views.api_cancelar_assembleia, name='governanca_api_cancelar'),
+    path('api/assembleia/<int:pk>/eliminar/', views.api_eliminar_assembleia, name='governanca_api_assembleia_eliminar'),
 
     # API: Manifesto / Ata
     path('api/assembleia/<int:pk>/gerar-manifesto/', views.api_gerar_manifesto, name='governanca_api_manifesto'),

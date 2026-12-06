@@ -211,6 +211,17 @@
                     <i class="fas fa-pen text-xs"></i>
                   </a>
                   {% endif %}
+                  {% if a.status == 'Concluida' or a.status == 'Cancelada' %}
+                  {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_assembleia' in user_permissoes %}
+                  <button type="button"
+                     class="btn-eliminar-assembleia w-8 h-8 flex items-center justify-center text-red-500 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-lg transition-all hover:scale-110 hover:shadow-sm hover:shadow-red-200 dark:hover:shadow-red-900/20 border-none cursor-pointer"
+                     data-url="{% url 'governanca_api_assembleia_eliminar' a.pk %}"
+                     data-titulo="{{ a.titulo }}"
+                     title="Eliminar assembleia">
+                    <i class="fas fa-trash-can text-xs"></i>
+                  </button>
+                  {% endif %}
+                  {% endif %}
                   <a href="{% url 'governanca_detalhe' a.pk %}"
                      class="w-8 h-8 flex items-center justify-center text-gray-500 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-all hover:scale-110 hover:shadow-sm" title="Detalhes">
                     <i class="fas fa-arrow-right text-xs"></i>
@@ -375,6 +386,50 @@
   });
 
   updateActiveButtons('');
+})();
+</script>
+
+<script>
+(function () {
+  var csrfEl = document.querySelector('[name=csrfmiddlewaretoken]');
+  var token = csrfEl ? csrfEl.value : '';
+
+  document.querySelectorAll('.btn-eliminar-assembleia').forEach(function (btn) {
+    btn.addEventListener('click', async function (e) {
+      e.stopPropagation();
+      var url = btn.getAttribute('data-url');
+      var titulo = btn.getAttribute('data-titulo') || '';
+      var msg = 'Tem a certeza que deseja eliminar a assembleia "' + titulo + '"? '
+              + 'Serao removidos definitivamente todos os registos associados: pautas, votos, '
+              + 'presencas, procuracoes, documentos, atas, chat e a gravacao do streaming. '
+              + 'Esta accao nao pode ser desfeita.';
+      var ok;
+      if (typeof window.showConfirm === 'function') {
+        ok = await window.showConfirm('Eliminar Assembleia', msg, 'Eliminar', 'danger');
+      } else {
+        ok = window.confirm(msg);
+      }
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        var res = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': token } });
+        var data = await res.json();
+        if (data.status !== 'ok') {
+          if (window.toast) window.toast.error(data.message || 'Nao foi possivel eliminar a assembleia.');
+          else alert(data.message || 'Nao foi possivel eliminar a assembleia.');
+          btn.disabled = false;
+          return;
+        }
+        if (window.toast) window.toast.success(data.message || 'Assembleia eliminada com sucesso.');
+        // Dá tempo para o toast aparecer antes de recarregar a lista.
+        setTimeout(function () { window.location.reload(); }, 1200);
+      } catch (err) {
+        if (window.toast) window.toast.error('Erro de ligacao.');
+        else alert('Erro de ligacao.');
+        btn.disabled = false;
+      }
+    });
+  });
 })();
 </script>
 

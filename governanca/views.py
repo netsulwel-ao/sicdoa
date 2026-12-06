@@ -1392,6 +1392,37 @@ def api_cancelar_assembleia(request, pk):
     return JsonResponse({'status': 'ok'})
 
 
+@require_http_methods(['POST'])
+@_requer_login
+def api_eliminar_assembleia(request, pk):
+    """Elimina definitivamente uma assembleia concluída/cancelada e todos os
+    registos associados (pautas, votos, presenças, procurações, documentos,
+    atas, chat e a respetiva gravação do streaming)."""
+    from users.permissoes import usuario_tem_permissao
+    assembleia = get_object_or_404(Assembleia, pk=pk)
+    papel = _usuario_papel(request)
+    if papel not in ('Administrador', 'Super Administrador') and not usuario_tem_permissao(request, 'gerir_assembleia'):
+        return JsonResponse({'status': 'error', 'message': 'Sem permissão para eliminar assembleias.'}, status=403)
+    if assembleia.status == 'Em Curso':
+        return JsonResponse(
+            {'status': 'error', 'message': 'Não é possível eliminar uma assembleia em curso. Conclua ou cancele-a primeiro.'},
+            status=409,
+        )
+
+    titulo = assembleia.titulo
+    # Apaga o asset da gravação no Cloudinary (best-effort) antes de remover o registo.
+    if assembleia.gravacao_storage_key:
+        _cloudinary_destroy(assembleia.gravacao_storage_key)
+
+    with transaction.atomic():
+        assembleia.delete()
+
+    return JsonResponse({
+        'status': 'ok',
+        'message': f'Assembleia "{titulo}" eliminada com todos os registos associados.',
+    })
+
+
 # â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # API - Manifesto / Ata
 # â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
