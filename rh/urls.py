@@ -169,6 +169,7 @@ urlpatterns = [
     # Recrutamento — Público
     path('recrutamento/vaga/<uuid:link_uuid>/',                           views_institucional.inst_vaga_publica_view,          name='rh_inst_vaga_publica'),
     path('recrutamento/vaga/<uuid:link_uuid>/candidatar/',                views_institucional.inst_candidatura_externa_view,   name='rh_inst_candidatura_publica'),
+    path('recrutamento/candidatura/<str:token>/pdf/',                     views_institucional.inst_candidatura_pdf_view,       name='rh_inst_candidatura_pdf'),
 
     # Presenças
     path('institucional/presencas/',                                       views_institucional.inst_presencas_view,             name='rh_inst_presencas'),
