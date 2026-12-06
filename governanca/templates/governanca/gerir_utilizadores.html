@@ -474,7 +474,17 @@
       btn.addEventListener('click', async function() {
         const usuarioId = parseInt(this.dataset.usuarioId);
         const nome = this.dataset.usuarioNome;
-        const ok = await showConfirm('Eliminar Utilizador', 'Tem certeza que deseja eliminar o utilizador "' + nome + '"? Esta accao nao pode ser desfeita.', 'Eliminar');
+        const papel = this.dataset.usuarioPapel;
+        let msg;
+        if (papel === 'Despachante Oficial') {
+          msg = 'Tem a certeza que deseja eliminar o despachante "' + nome + '"? '
+              + 'Sera eliminada tambem a respetiva banca, todos os seus colaboradores, filiais '
+              + 'e registos associados (processamentos, recibos, avaliacoes, faturas, etc.). '
+              + 'Esta accao nao pode ser desfeita.';
+        } else {
+          msg = 'Tem certeza que deseja eliminar o utilizador "' + nome + '"? Esta accao nao pode ser desfeita.';
+        }
+        const ok = await showConfirm('Eliminar Utilizador', msg, 'Eliminar');
         if (!ok) return;
         try {
           const res = await fetch(apiEliminar, {

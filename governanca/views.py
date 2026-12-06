@@ -5155,11 +5155,28 @@ def api_permissoes_usuario(request):
     }, status=403)
 
 
+def _eliminar_cascata_total(obj, _profundidade=0):
+    """Elimina um objeto em cascata, incluindo os registos ligados por FK PROTECT
+    (ex.: recibos salariais, avaliações, facturas de clientes)."""
+    from django.db.models.deletion import ProtectedError
+    if _profundidade > 40:
+        raise ProtectedError('Cadeia de dependências demasiado profunda.', [])
+    try:
+        obj.delete()
+    except ProtectedError as erro:
+        for protegido in list(erro.protected_objects):
+            _eliminar_cascata_total(protegido, _profundidade + 1)
+        obj.delete()
+
+
 @require_http_methods(['POST'])
 @_requer_login
 def api_utilizador_eliminar(request):
-    """Elimina um utilizador."""
+    """Elimina um utilizador. Ao eliminar um Despachante Oficial, elimina também
+    a respetiva banca (filiais, cargos, colaboradores e todos os registos associados)."""
     from users.models import Usuario
+    from django.db import transaction
+    from rh.models import Banca
     papel = _usuario_papel(request)
     if papel not in ('Administrador', 'Super Administrador'):
         return JsonResponse({'erro': 'Apenas administradores podem eliminar utilizadores'}, status=403)
@@ -5168,12 +5185,19 @@ def api_utilizador_eliminar(request):
     if not usuario_id:
         return JsonResponse({'erro': 'ID do utilizador obrigatório.'}, status=400)
     usuario_obj = get_object_or_404(Usuario, pk=usuario_id)
-    if usuario_obj.papel == 'Despachante Oficial':
-        return JsonResponse({'erro': 'Não é possível eliminar utilizadores do tipo Despachante Oficial.'}, status=403)
     if usuario_obj.papel == 'Super Administrador':
         return JsonResponse({'erro': 'Não é possível eliminar o Super Administrador.'}, status=403)
     nome = usuario_obj.nome
-    usuario_obj.delete()
+    bancas = list(Banca.objects.filter(usuario_id=usuario_obj.pk))
+    with transaction.atomic():
+        for banca in bancas:
+            _eliminar_cascata_total(banca)
+        usuario_obj.delete()
+    if bancas:
+        return JsonResponse({
+            'status': 'ok',
+            'message': f'Despachante "{nome}" eliminado, com a respetiva banca, colaboradores e registos associados.',
+        })
     return JsonResponse({'status': 'ok', 'message': f'Utilizador "{nome}" eliminado com sucesso.'})
 
 
