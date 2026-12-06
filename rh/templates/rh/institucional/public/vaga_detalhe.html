@@ -51,7 +51,11 @@
                     <p class="text-[11px] font-medium text-gray-400 uppercase tracking-wider mb-1">Oportunidade de carreira</p>
                     <h1 class="text-2xl sm:text-3xl font-semibold text-gray-900">{{ vaga.titulo }}</h1>
                 </div>
-                {% if vaga.estado == 'Aberta' %}
+                {% if prazo_encerrado %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 border border-gray-300">
+                    <span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span> Encerrada
+                </span>
+                {% elif vaga.estado == 'Aberta' %}
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Aberta
                 </span>
@@ -102,7 +106,7 @@
         </div>
 
         <!-- Ação principal -->
-        {% if vaga.estado == 'Aberta' or vaga.estado == 'Em Análise' %}
+        {% if not prazo_encerrado %}
         <div class="mt-6 bg-white border border-gray-200 rounded-xl p-6 fade-up">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -143,16 +147,27 @@
 
         <!-- Prazo -->
         {% if vaga.data_encerramento %}
-        <div class="mt-6 flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl fade-up">
-            <i class="fas fa-clock text-amber-600 mt-0.5"></i>
-            <p class="text-sm text-amber-800">
-                Esta vaga encerra a <strong>{{ vaga.data_encerramento|date:"d/m/Y" }}</strong>. Não perca esta oportunidade.
-            </p>
-        </div>
+            {% if prazo_encerrado %}
+            <div class="mt-6 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl fade-up">
+                <i class="fas fa-circle-exclamation text-red-600 mt-0.5"></i>
+                <p class="text-sm text-red-800">
+                    O prazo de candidaturas para esta vaga terminou a
+                    <strong>{{ vaga.data_encerramento|date:"d/m/Y" }}</strong>.
+                    Já não são aceites novas candidaturas.
+                </p>
+            </div>
+            {% else %}
+            <div class="mt-6 flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl fade-up">
+                <i class="fas fa-clock text-amber-600 mt-0.5"></i>
+                <p class="text-sm text-amber-800">
+                    Esta vaga encerra a <strong>{{ vaga.data_encerramento|date:"d/m/Y" }}</strong>. Não perca esta oportunidade.
+                </p>
+            </div>
+            {% endif %}
         {% endif %}
 
         <!-- CTA final -->
-        {% if vaga.estado == 'Aberta' or vaga.estado == 'Em Análise' %}
+        {% if not prazo_encerrado %}
         <div class="mt-6 bg-cdoa rounded-xl p-8 text-center text-white fade-up">
             <h2 class="text-xl font-semibold mb-2">Pronto para se candidatar?</h2>
             <p class="text-white/80 text-sm mb-5 max-w-xl mx-auto">

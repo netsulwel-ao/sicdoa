@@ -1653,8 +1653,10 @@ def inst_avaliacao_apagar_view(request, ciclo_pk, col_pk):
 
 def inst_vaga_publica_view(request, link_uuid):
     vaga = get_object_or_404(VagaInstitucional, link_externo=link_uuid, estado__in=['Aberta', 'Em Análise'])
+    prazo_encerrado = bool(vaga.data_encerramento and vaga.data_encerramento < timezone.localdate())
     return render(request, 'rh/institucional/public/vaga_detalhe.html', {
         'vaga': vaga,
+        'prazo_encerrado': prazo_encerrado,
     })
 
 
