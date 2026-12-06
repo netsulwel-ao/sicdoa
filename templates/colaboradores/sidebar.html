@@ -174,47 +174,29 @@
       </li>
       {% endif %}
       <li>
-        <a href="{% url 'governanca_gerir_utilizadores' %}"
+        <a href="{% url 'rh_admin_colaboradores_inst' %}"
            class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm
                   {% if sub == 'colaboradores_inst' %}bg-primary/10 text-primary font-semibold{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
-          <i class="fas fa-id-badge text-base"></i>Utilizadores
-        </a>
-      </li>
-      <li>
-        <a href="{% url 'rh_admin_presencas_inst' %}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm
-                  {% if sub == 'presencas_inst' %}bg-primary/10 text-primary font-semibold{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
-          <i class="fas fa-calendar-check text-base"></i>Presenças
-        </a>
-      </li>
-      <li>
-        <a href="{% url 'rh_admin_ferias_inst' %}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm
-                  {% if sub == 'ferias_inst' %}bg-primary/10 text-primary font-semibold{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
-          <i class="fas fa-umbrella-beach text-base"></i>Férias
-        </a>
-      </li>
-      <li>
-        <a href="{% url 'rh_admin_avaliacoes_inst' %}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm
-                  {% if sub == 'avaliacoes_inst' %}bg-primary/10 text-primary font-semibold{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
-          <i class="fas fa-trophy text-base"></i>Avaliações
+          <i class="fas fa-id-badge text-base"></i>Colaboradores
         </a>
       </li>
       <li>
         <a href="{% url 'rh_admin_salarios_inst' %}"
            class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm
                   {% if sub == 'salarios_inst' %}bg-primary/10 text-primary font-semibold{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
-          <i class="fas fa-credit-card text-base"></i>Processamento Salarial
+          <i class="fas fa-credit-card text-base"></i>Processamento S..
         </a>
       </li>
+      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'acesso_auditoria' in permissoes %}
+      <li class="border-t border-gray-100 dark:border-gray-700/60 my-1 pt-1"></li>
       <li>
-        <a href="{% url 'rh_inst_vagas' %}"
+        <a href="{% url 'logs_atividade' %}"
            class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm
-                  {% if sub == 'recrutamento_inst' %}bg-primary/10 text-primary font-semibold{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
-          <i class="fas fa-briefcase text-base"></i>Recrutamento
+                  {% if sub == 'logs' %}bg-primary/10 text-primary font-semibold{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
+          <i class="fas fa-history text-base"></i>Logs de Atividade
         </a>
       </li>
+      {% endif %}
     </ul>
     {% endwith %}
     {% endif %}
