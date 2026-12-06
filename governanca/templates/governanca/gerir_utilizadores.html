@@ -61,6 +61,39 @@
 
   <!-- ═══════ TOOLBAR ═══════ -->
   <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+    <!-- Separadores RH (acesso rápido) -->
+    {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_presencas_inst' in user_permissoes or 'gerir_ferias_inst' in user_permissoes or 'gerir_avaliacoes_inst' in user_permissoes or 'gerir_recrutamento_inst' in user_permissoes %}
+    <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/30 rounded-t-xl">
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-1">
+        <i class="fas fa-bolt text-[10px]"></i>Acesso rápido
+      </span>
+      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_presencas_inst' in user_permissoes %}
+      <a href="{% url 'rh_admin_presencas_inst' %}"
+         class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[13px] font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 shadow-sm hover:border-primary hover:text-primary hover:bg-primary/5 dark:hover:bg-primary/10 transition-all active:scale-[0.97] whitespace-nowrap">
+        <i class="fas fa-calendar-check text-xs"></i>Presenças
+      </a>
+      {% endif %}
+      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_ferias_inst' in user_permissoes %}
+      <a href="{% url 'rh_admin_ferias_inst' %}"
+         class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[13px] font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 shadow-sm hover:border-primary hover:text-primary hover:bg-primary/5 dark:hover:bg-primary/10 transition-all active:scale-[0.97] whitespace-nowrap">
+        <i class="fas fa-umbrella-beach text-xs"></i>Férias
+      </a>
+      {% endif %}
+      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_avaliacoes_inst' in user_permissoes %}
+      <a href="{% url 'rh_admin_avaliacoes_inst' %}"
+         class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[13px] font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 shadow-sm hover:border-primary hover:text-primary hover:bg-primary/5 dark:hover:bg-primary/10 transition-all active:scale-[0.97] whitespace-nowrap">
+        <i class="fas fa-trophy text-xs"></i>Avaliação
+      </a>
+      {% endif %}
+      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_recrutamento_inst' in user_permissoes %}
+      <a href="{% url 'rh_inst_vagas' %}"
+         class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[13px] font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 shadow-sm hover:border-primary hover:text-primary hover:bg-primary/5 dark:hover:bg-primary/10 transition-all active:scale-[0.97] whitespace-nowrap">
+        <i class="fas fa-briefcase text-xs"></i>Recrutamento
+      </a>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <!-- Tabs de tipo -->
     <div class="flex flex-wrap border-b border-gray-100 dark:border-gray-800">
       {% if e_super_admin %}
@@ -92,32 +125,6 @@
                 {% endif %}">
         <i class="fas fa-building mr-1.5 text-xs"></i>Colaboradores
       </button>
-
-      <!-- Separadores RH (acesso rápido) -->
-      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_presencas_inst' in user_permissoes %}
-      <a href="{% url 'rh_admin_presencas_inst' %}"
-         class="flex-1 sm:flex-none px-5 py-3 text-sm font-semibold text-center transition-all border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/50 whitespace-nowrap">
-        <i class="fas fa-calendar-check mr-1.5 text-xs"></i>Presenças
-      </a>
-      {% endif %}
-      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_ferias_inst' in user_permissoes %}
-      <a href="{% url 'rh_admin_ferias_inst' %}"
-         class="flex-1 sm:flex-none px-5 py-3 text-sm font-semibold text-center transition-all border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/50 whitespace-nowrap">
-        <i class="fas fa-umbrella-beach mr-1.5 text-xs"></i>Férias
-      </a>
-      {% endif %}
-      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_avaliacoes_inst' in user_permissoes %}
-      <a href="{% url 'rh_admin_avaliacoes_inst' %}"
-         class="flex-1 sm:flex-none px-5 py-3 text-sm font-semibold text-center transition-all border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/50 whitespace-nowrap">
-        <i class="fas fa-trophy mr-1.5 text-xs"></i>Avaliação
-      </a>
-      {% endif %}
-      {% if papel == 'Administrador' or papel == 'Super Administrador' or 'gerir_recrutamento_inst' in user_permissoes %}
-      <a href="{% url 'rh_inst_vagas' %}"
-         class="flex-1 sm:flex-none px-5 py-3 text-sm font-semibold text-center transition-all border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/50 whitespace-nowrap">
-        <i class="fas fa-briefcase mr-1.5 text-xs"></i>Recrutamento
-      </a>
-      {% endif %}
 
       <div class="flex-1"></div>
       <div class="flex items-center gap-1 px-3">
