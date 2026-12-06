@@ -1,85 +1,93 @@
 {% extends 'rh/base_rh.html' %}
+{% load avaliacao_extras %}
 {% block conteudo %}
-    <div class="flex items-center gap-2 text-sm text-gray-500 mb-5 flex-wrap">
-      <a href="{% url 'dashboard' %}" class="hover:text-primary">Dashboard</a>
-      <i class="fas fa-chevron-right text-xs"></i>
-      <a href="{% url 'rh_admin_avaliacoes_inst' %}" class="hover:text-primary">Avaliações</a>
-      <i class="fas fa-chevron-right text-xs"></i>
-      <span class="text-gray-700 dark:text-gray-300">{{ ciclo.nome }}</span>
-    </div>
-    <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-6">
-      <i class="fas fa-trophy text-primary mr-2"></i>{{ ciclo.nome }}
-    </h1>
+<div class="flex items-center gap-2 text-sm text-gray-500 mb-5">
+  <a href="{% url 'dashboard' %}" class="hover:text-primary transition-colors">Dashboard</a>
+  <i class="fas fa-chevron-right text-xs"></i>
+  <a href="{% url 'rh_admin_ciclo_inst_detalhe' ciclo.pk %}" class="hover:text-primary transition-colors">{{ ciclo.nome }}</a>
+  <i class="fas fa-chevron-right text-xs"></i>
+  <span class="text-gray-700 dark:text-gray-300 font-medium">{% if readonly %}Ver{% elif aval %}Editar{% else %}Nova{% endif %} Avaliação</span>
+</div>
 
-    {% if not col_pk %}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-      {% for c in colaboradores %}
-      <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="font-semibold text-sm">{{ c.nome }}</p>
-            <p class="text-xs text-gray-500">{{ c.area_actuacao }}</p>
-          </div>
-          {% if c.id in ja_avaliados %}
-          <a href="{% url 'rh_admin_avaliacao_inst_editar' ciclo.id c.id %}" class="text-amber-600 text-sm"><i class="fas fa-edit"></i> Editar</a>
-          {% else %}
-          <a href="{% url 'rh_admin_avaliacao_inst_editar' ciclo.id c.id %}" class="text-primary text-sm"><i class="fas fa-plus-circle"></i> Avaliar</a>
-          {% endif %}
-        </div>
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white">{% if readonly %}Detalhe da Avaliação{% elif aval %}Editar Avaliação{% else %}Nova Avaliação{% endif %}</h1>
+    <p class="text-gray-500 mt-1 text-sm">{{ ciclo.nome }}</p>
+  </div>
+  <a href="{% url 'rh_admin_ciclo_inst_detalhe' ciclo.pk %}"
+     class="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 transition-all text-sm">
+    <i class="fas fa-arrow-left text-base"></i>Voltar
+  </a>
+</div>
+<form method="POST" class="space-y-6">{% csrf_token %}
+  {% if not col %}
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+    <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+      <i class="fas fa-user text-primary"></i>
+      <h2 class="font-semibold text-gray-900 dark:text-white">Seleccionar Colaborador</h2>
+    </div>
+    <div class="p-6">
+      <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Colaborador <span class="text-red-500">*</span></label>
+      <select name="colaborador" required class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all">
+        <option value="">Selecione...</option>{% for f in colaboradores %}<option value="{{ f.pk }}">{{ f.nome }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-primary/5 border border-primary/20 rounded-2xl p-4 flex items-center gap-3">
+    <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center"><span class="text-primary font-bold">{{ col.nome|slice:":1"|upper }}</span></div>
+    <div><p class="font-bold text-gray-900 dark:text-white">{{ col.nome }}</p><p class="text-sm text-gray-500">{{ col.area_actuacao }}</p></div>
+  </div>
+  {% endif %}
+
+  {% if readonly %}
+  <!-- KPIs (read-only) -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+    <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700"><i class="fas fa-trophy text-primary"></i><h2 class="font-semibold text-gray-900 dark:text-white">KPIs de Avaliação</h2></div>
+    <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for kpi_name, kpi_label, kpi_desc, kpi_val, _ in kpis_list %}
+      <div>
+        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ kpi_label }}</label>
+        {% if kpi_desc %}<p class="text-xs text-gray-500 mb-2">{{ kpi_desc }}</p>{% endif %}
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-blue-100 text-blue-700 font-bold text-lg">{{ kpi_val }}</div>
       </div>
-      {% empty %}
-      <p class="text-gray-400 col-span-full text-center py-8">Nenhum colaborador ativo disponível.</p>
       {% endfor %}
     </div>
-    {% endif %}
+  </div>
+  {% else %}
+  <!-- KPIs (edit) -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+    <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700"><i class="fas fa-trophy text-primary"></i><h2 class="font-semibold text-gray-900 dark:text-white">KPIs de Avaliação (1 = Insuficiente, 5 = Excelente)</h2></div>
+    <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for item in kpis_list %}
+      {% with kpi_name=item.0 kpi_label=item.1 kpi_desc=item.2 kpi_val=item.3 %}
+      <div>
+        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ kpi_label }}</label>
+        {% if kpi_desc %}<p class="text-xs text-gray-500 mb-2">{{ kpi_desc }}</p>{% endif %}
+        <div class="flex gap-2">
+          {% for i in "12345" %}
+          <label class="flex-1 cursor-pointer">
+            <input type="radio" name="{{ kpi_name }}" value="{{ i }}" class="sr-only peer" {% if kpi_val|stringformat:"s" == i %}checked{% endif %} />
+            <div class="text-center py-2.5 rounded-xl border-2 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 font-bold text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white transition-all hover:border-primary/50 cursor-pointer">{{ i }}</div>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endwith %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 
-    {% if col_pk %}
-    <form method="POST" class="max-w-2xl space-y-6">
-      {% csrf_token %}
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6 space-y-4">
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Pontualidade (1-5)</label>
-            <input type="number" name="pontualidade" min="1" max="5" value="{{ avaliacao.pontualidade|default:3 }}" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Produtividade (1-5)</label>
-            <input type="number" name="produtividade" min="1" max="5" value="{{ avaliacao.produtividade|default:3 }}" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Qualidade (1-5)</label>
-            <input type="number" name="qualidade_trabalho" min="1" max="5" value="{{ avaliacao.qualidade_trabalho|default:3 }}" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Trab. Equipa (1-5)</label>
-            <input type="number" name="trabalho_equipa" min="1" max="5" value="{{ avaliacao.trabalho_equipa|default:3 }}" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Iniciativa (1-5)</label>
-            <input type="number" name="iniciativa" min="1" max="5" value="{{ avaliacao.iniciativa|default:3 }}" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Nota Global (1-5)</label>
-          <input type="number" name="nota_global" min="1" max="5" step="0.1" value="{{ avaliacao.nota_global|default:3 }}" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Pontos Fortes</label>
-          <textarea name="pontos_fortes" rows="2" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm resize-none">{{ avaliacao.pontos_fortes }}</textarea>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Pontos a Melhorar</label>
-          <textarea name="pontos_melhoria" rows="2" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm resize-none">{{ avaliacao.pontos_melhoria }}</textarea>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Plano de Desenvolvimento</label>
-          <textarea name="plano_desenvolvimento" rows="2" class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm resize-none">{{ avaliacao.plano_desenvolvimento }}</textarea>
-        </div>
-      </div>
-      <div class="flex justify-end gap-3">
-        <a href="{% url 'rh_admin_avaliacoes_inst' %}" class="px-6 py-3 rounded-xl border-2 border-gray-200 text-gray-700 font-semibold hover:bg-gray-50">Cancelar</a>
-        <button type="submit" class="px-8 py-3 rounded-xl bg-primary text-white font-semibold hover:bg-primary/90">Salvar Avaliação</button>
-      </div>
-    </form>
-    {% endif %}
-{% endblock %}
+  <!-- Comentários -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+    <div class="flex items-center gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700"><i class="fas fa-comment text-primary"></i><h2 class="font-semibold text-gray-900 dark:text-white">Comentários e Plano de Desenvolvimento</h2></div>
+    <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div><label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Pontos Fortes</label>{% if readonly %}<p class="text-gray-900 dark:text-white">{{ aval.pontos_fortes|default:'—' }}</p>{% else %}<textarea name="pontos_fortes" rows="4" placeholder="Descreva os pontos fortes..." class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all resize-none">{{ aval.pontos_fortes|default:'' }}</textarea>{% endif %}</div>
+      <div><label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Pontos a Melhorar</label>{% if readonly %}<p class="text-gray-900 dark:text-white">{{ aval.pontos_melhoria|default:'—' }}</p>{% else %}<textarea name="pontos_melhoria" rows="4" placeholder="Áreas de melhoria..." class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all resize-none">{{ aval.pontos_melhoria|default:'' }}</textarea>{% endif %}</div>
+      <div><label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Plano de Desenvolvimento</label>{% if readonly %}<p class="text-gray-900 dark:text-white">{{ aval.plano_desenvolvimento|default:'—' }}</p>{% else %}<textarea name="plano_desenvolvimento" rows="4" placeholder="Acções de desenvolvimento..." class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all resize-none">{{ aval.plano_desenvolvimento|default:'' }}</textarea>{% endif %}</div>
+    </div>
+  </div>
+
+  <div class="flex justify-end gap-3"><a href="{% url 'rh_admin_ciclo_inst_detalhe' ciclo.pk %}" class="px-6 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 transition-all">{% if readonly %}Voltar{% else %}Cancelar{% endif %}</a>{% if not readonly %}<button type="submit" class="px-8 py-3 rounded-xl bg-primary text-white font-semibold hover:bg-primary/90 transition-all shadow-sm flex items-center gap-2"><i class="fas fa-save text-lg"></i>{% if aval %}Actualizar{% else %}Guardar Avaliação{% endif %}</button>{% endif %}</div>
+</form>{% endblock %}

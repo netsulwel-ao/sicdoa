@@ -393,6 +393,14 @@ class AvaliacaoInstitucional(models.Model):
         verbose_name = 'Avaliação Institucional'
         verbose_name_plural = 'Avaliações Institucionais'
 
+    @property
+    def classificacao(self):
+        n = float(str(self.nota_global))
+        if n >= 4.5: return ('Excelente', 'green')
+        if n >= 3.5: return ('Bom', 'blue')
+        if n >= 2.5: return ('Satisfatório', 'amber')
+        return ('Necessita Melhoria', 'red')
+
 class ProcessamentoSalarialInstitucional(models.Model):
     ESTADOS = [
         ('Rascunho', 'Rascunho'),

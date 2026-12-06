@@ -1,0 +1,64 @@
+{% extends 'rh/base_rh.html' %}
+{% load static %}
+{% block conteudo %}
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-5 flex-wrap">
+      <a href="{% url 'dashboard' %}" class="hover:text-primary">Dashboard</a>
+      <i class="fas fa-chevron-right text-xs"></i>
+      <a href="{% url 'rh_admin_ferias_inst' %}" class="hover:text-primary">Férias</a>
+      <i class="fas fa-chevron-right text-xs"></i>
+      <span class="text-gray-700 dark:text-gray-300">Registar</span>
+    </div>
+    <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-6"><i class="fas fa-plus-circle text-primary mr-2"></i>Registar Período de Férias</h1>
+    <form method="POST" class="max-w-lg space-y-4">
+      {% csrf_token %}
+      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Colaborador</label>
+          <select name="colaborador" id="colaborador" class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
+            <option value="">Selecione o colaborador...</option>
+            {% for c in colaboradores %}
+            <option value="{{ c.id }}">{{ c.nome }} — {{ c.area_actuacao }}</option>
+            {% empty %}
+            <option value="" disabled>Sem colaboradores ativos</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Data de Início</label>
+            <input type="date" name="data_inicio" required class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Data de Fim</label>
+            <input type="date" name="data_fim" required class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Motivo <span class="text-gray-400 font-normal">(opcional)</span></label>
+          <textarea name="motivo" rows="3" class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 resize-none"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-3">
+        <a href="{% url 'rh_admin_ferias_inst' %}" class="px-6 py-3 rounded-xl border-2 border-gray-200 text-gray-700 font-semibold hover:bg-gray-50">Cancelar</a>
+        <button type="submit" class="px-8 py-3 rounded-xl bg-primary text-white font-semibold hover:bg-primary/90">Registar</button>
+      </div>
+    </form>
+<script src="{% static 'du/searchable-dropdown.js' %}?v={% now 'U' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var sel = document.getElementById('colaborador');
+  if (sel && typeof autocompleteSelect === 'function') {
+    autocompleteSelect(sel, {
+      placeholder: 'Pesquisar colaborador...',
+      templateResult: function(o) {
+        var partes = o.label.split(' — ');
+        var nome = partes[0] || '';
+        var area = partes[1] || '';
+        return '<span class="ac-code">' + escapeHtml(nome) + '</span>' +
+               (area ? '<span class="ac-desc" style="color:#6b7280"> · ' + escapeHtml(area) + '</span>' : '');
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

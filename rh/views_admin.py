@@ -463,6 +463,7 @@ from users.models import (
     ColaboradorInstitucional, Usuario,
     PresencaInstitucional, FeriasInstitucional,
     CicloAvaliacaoInstitucional, AvaliacaoInstitucional,
+    MetricaAvaliacaoInstitucional, NotaMetricaInstitucional,
     ProcessamentoSalarialInstitucional, ReciboSalarialInstitucional,
 )
 
@@ -636,6 +637,39 @@ def admin_ferias_inst_view(request):
 
 
 @_requer_admin_ou_permissoes('gerir_ferias_inst')
+def admin_ferias_inst_registar_view(request):
+    if request.method == 'POST':
+        from django.core.exceptions import ValidationError
+
+        colaborador_id = request.POST.get('colaborador')
+        data_inicio = request.POST.get('data_inicio')
+        data_fim = request.POST.get('data_fim')
+        motivo = request.POST.get('motivo', '').strip()
+
+        if not colaborador_id or not data_inicio or not data_fim:
+            messages.error(request, 'Colaborador, data de início e data de fim são obrigatórios.')
+            return redirect('rh_admin_ferias_inst')
+
+        pedido = FeriasInstitucional(
+            colaborador_id=colaborador_id,
+            data_inicio=data_inicio, data_fim=data_fim,
+            motivo=motivo, estado='Aprovado',
+        )
+        try:
+            pedido.full_clean()
+            pedido.save()
+            messages.success(request, 'Período de férias registado com sucesso.')
+        except ValidationError as e:
+            messages.error(request, '; '.join(e.messages))
+        return redirect('rh_admin_ferias_inst')
+
+    ctx = _ctx_admin(request, sub='ferias_inst', active_menu='RH_INST', extra={
+        'colaboradores': ColaboradorInstitucional.objects.filter(estado='Ativo'),
+    })
+    return render(request, 'rh/admin/ferias_inst_registar.html', ctx)
+
+
+@_requer_admin_ou_permissoes('gerir_ferias_inst')
 def admin_ferias_inst_acao_view(request, pk):
     if request.method != 'POST':
         return redirect('rh_admin_ferias_inst')
@@ -654,9 +688,11 @@ def admin_ferias_inst_acao_view(request, pk):
 
 @_requer_admin_ou_permissoes('gerir_avaliacoes_inst')
 def admin_avaliacoes_inst_view(request):
-    ciclos = CicloAvaliacaoInstitucional.objects.all().order_by('-periodo_inicio')
+    ciclos = CicloAvaliacaoInstitucional.objects.annotate(
+        num_avaliacoes=Count('avaliacoes')
+    ).order_by('-id')
 
-    paginator = Paginator(ciclos, 20)
+    paginator = Paginator(ciclos, 8)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
@@ -674,66 +710,212 @@ def admin_ciclo_inst_novo_view(request):
         periodo_inicio = request.POST.get('periodo_inicio', '').strip()
         periodo_fim = request.POST.get('periodo_fim', '').strip()
 
-        if not nome or not periodo_inicio or not periodo_fim:
-            messages.error(request, 'Todos os campos são obrigatórios.')
+        if not nome:
+            messages.error(request, 'O nome do ciclo é obrigatório.')
+        elif not periodo_inicio or not periodo_fim:
+            messages.error(request, 'Período de início e fim são obrigatórios.')
+        elif periodo_fim < periodo_inicio:
+            messages.error(request, 'A data de fim não pode ser anterior à de início.')
+        else:
+            ciclo = CicloAvaliacaoInstitucional.objects.create(
+                nome=nome, periodo_inicio=periodo_inicio, periodo_fim=periodo_fim,
+            )
+            metricas_nomes = request.POST.getlist('metrica_nome[]')
+            metricas_desc = request.POST.getlist('metrica_descricao[]')
+            for i, mnome in enumerate(metricas_nomes):
+                mnome = mnome.strip()
+                if mnome:
+                    MetricaAvaliacaoInstitucional.objects.create(
+                        ciclo=ciclo, nome=mnome,
+                        descricao=(metricas_desc[i] if i < len(metricas_desc) else '').strip(),
+                        ordem=i,
+                    )
+            messages.success(request, 'Ciclo de avaliação criado.')
             return redirect('rh_admin_avaliacoes_inst')
 
-        CicloAvaliacaoInstitucional.objects.create(
-            nome=nome, periodo_inicio=periodo_inicio, periodo_fim=periodo_fim,
-        )
-        messages.success(request, 'Ciclo de avaliação criado.')
-        return redirect('rh_admin_avaliacoes_inst')
-
     ctx = _ctx_admin(request, sub='avaliacoes_inst', active_menu='RH_INST')
-    return render(request, 'rh/admin/ciclo_inst_novo.html', ctx)
+    return render(request, 'rh/admin/ciclo_inst_form.html', ctx)
+
+
+@_requer_admin_ou_permissoes('gerir_avaliacoes_inst')
+def admin_ciclo_inst_editar_view(request, pk):
+    ciclo = get_object_or_404(CicloAvaliacaoInstitucional, pk=pk)
+    if request.method == 'POST':
+        nome = request.POST.get('nome', '').strip()
+        periodo_inicio = request.POST.get('periodo_inicio', '').strip()
+        periodo_fim = request.POST.get('periodo_fim', '').strip()
+
+        if not nome:
+            messages.error(request, 'O nome do ciclo é obrigatório.')
+        elif not periodo_inicio or not periodo_fim:
+            messages.error(request, 'Período de início e fim são obrigatórios.')
+        elif periodo_fim < periodo_inicio:
+            messages.error(request, 'A data de fim não pode ser anterior à de início.')
+        else:
+            ciclo.nome = nome
+            ciclo.periodo_inicio = periodo_inicio
+            ciclo.periodo_fim = periodo_fim
+            ciclo.save()
+            messages.success(request, 'Ciclo de avaliação atualizado.')
+            return redirect('rh_admin_avaliacoes_inst')
+
+    ctx = _ctx_admin(request, sub='avaliacoes_inst', active_menu='RH_INST', extra={'ciclo': ciclo})
+    return render(request, 'rh/admin/ciclo_inst_form.html', ctx)
+
+
+@_requer_admin_ou_permissoes('gerir_avaliacoes_inst')
+def admin_ciclo_inst_apagar_view(request, pk):
+    ciclo = get_object_or_404(CicloAvaliacaoInstitucional, pk=pk)
+    if request.method == 'POST':
+        ciclo.delete()
+        messages.success(request, 'Ciclo de avaliação removido.')
+    return redirect('rh_admin_avaliacoes_inst')
+
+
+@_requer_admin_ou_permissoes('gerir_avaliacoes_inst')
+def admin_ciclo_inst_detalhe_view(request, pk):
+    ciclo = get_object_or_404(CicloAvaliacaoInstitucional, pk=pk)
+    metricas = ciclo.metricas.all()
+    avaliacoes = ciclo.avaliacoes.select_related('colaborador').prefetch_related('notas_metricas__metrica').all()
+    for a in avaliacoes:
+        a.notas_map = {nm.metrica_id: nm.nota for nm in a.notas_metricas.all()}
+    avaliados = {a.colaborador_id for a in avaliacoes}
+    pendentes = ColaboradorInstitucional.objects.filter(estado='Ativo').exclude(pk__in=avaliados)
+    if not metricas:
+        metricas = [
+            {'nome': 'Pontualidade', 'chave': 'pontualidade'},
+            {'nome': 'Produtividade', 'chave': 'produtividade'},
+            {'nome': 'Qualidade do Trabalho', 'chave': 'qualidade_trabalho'},
+            {'nome': 'Trabalho em Equipa', 'chave': 'trabalho_equipa'},
+            {'nome': 'Iniciativa', 'chave': 'iniciativa'},
+        ]
+    ctx = _ctx_admin(request, sub='avaliacoes_inst', active_menu='RH_INST', extra={
+        'ciclo': ciclo, 'avaliacoes': avaliacoes, 'metricas': metricas,
+        'cols_pendentes': pendentes,
+    })
+    return render(request, 'rh/admin/ciclo_inst_detalhe.html', ctx)
 
 
 @_requer_admin_ou_permissoes('gerir_avaliacoes_inst')
 def admin_avaliacao_inst_nova_view(request, ciclo_pk, col_pk=None):
     ciclo = get_object_or_404(CicloAvaliacaoInstitucional, pk=ciclo_pk)
-    avaliacao = None
+    aval = col = None
     if col_pk:
-        avaliacao = get_object_or_404(AvaliacaoInstitucional, ciclo=ciclo, colaborador_id=col_pk)
+        col = get_object_or_404(ColaboradorInstitucional, pk=col_pk)
+        aval = AvaliacaoInstitucional.objects.filter(ciclo=ciclo, colaborador=col).first()
 
     if request.method == 'POST':
-        colaborador_id = request.POST.get('colaborador', col_pk)
-        if not colaborador_id:
-            messages.error(request, 'Selecione um colaborador.')
-            return redirect('rh_admin_avaliacao_inst_nova', ciclo_pk=ciclo_pk)
+        col_raw = request.POST.get('colaborador')
+        col_id = col_pk or (int(col_raw) if col_raw else 0)
+        col = get_object_or_404(ColaboradorInstitucional, pk=col_id)
+        if not col_pk and AvaliacaoInstitucional.objects.filter(ciclo=ciclo, colaborador=col).exists():
+            messages.error(request, f'{col.nome} já foi avaliado neste ciclo.')
+            return redirect('rh_admin_ciclo_inst_detalhe', pk=ciclo.pk)
 
-        defaults = {
-            'pontualidade': int(request.POST.get('pontualidade', 3)),
-            'produtividade': int(request.POST.get('produtividade', 3)),
-            'qualidade_trabalho': int(request.POST.get('qualidade_trabalho', 3)),
-            'trabalho_equipa': int(request.POST.get('trabalho_equipa', 3)),
-            'iniciativa': int(request.POST.get('iniciativa', 3)),
-            'nota_global': request.POST.get('nota_global', 3),
-            'pontos_fortes': request.POST.get('pontos_fortes', '').strip(),
-            'pontos_melhoria': request.POST.get('pontos_melhoria', '').strip(),
-            'plano_desenvolvimento': request.POST.get('plano_desenvolvimento', '').strip(),
-        }
+        kpis = {}
+        metricas = list(ciclo.metricas.all())
+        for m in metricas:
+            v = request.POST.get(f'metrica_{m.pk}')
+            kpis[m.nome] = int(v) if v else 3
+        if not metricas:
+            for k in ['pontualidade', 'produtividade', 'qualidade_trabalho',
+                      'trabalho_equipa', 'iniciativa']:
+                v = request.POST.get(k)
+                kpis[k] = int(v) if v else 3
+        nota = round(sum(kpis.values()) / len(kpis), 1) if kpis else 3
 
-        if avaliacao:
-            for k, v in defaults.items():
-                setattr(avaliacao, k, v)
-            avaliacao.save()
-            messages.success(request, 'Avaliação atualizada.')
-        else:
-            AvaliacaoInstitucional.objects.create(ciclo=ciclo, colaborador_id=colaborador_id, **defaults)
-            messages.success(request, 'Avaliação registada.')
-        return redirect('rh_admin_avaliacoes_inst')
+        aval, created = AvaliacaoInstitucional.objects.update_or_create(
+            ciclo=ciclo, colaborador=col,
+            defaults={
+                'nota_global': nota,
+                'pontos_fortes': request.POST.get('pontos_fortes', '').strip(),
+                'pontos_melhoria': request.POST.get('pontos_melhoria', '').strip(),
+                'plano_desenvolvimento': request.POST.get('plano_desenvolvimento', '').strip(),
+            }
+        )
+        NotaMetricaInstitucional.objects.filter(avaliacao=aval).delete()
+        for m in metricas:
+            v = request.POST.get(f'metrica_{m.pk}')
+            if v:
+                NotaMetricaInstitucional.objects.create(avaliacao=aval, metrica=m, nota=int(v))
 
-    colaboradores = ColaboradorInstitucional.objects.filter(estado='Ativo')
-    ja_avaliados = AvaliacaoInstitucional.objects.filter(ciclo=ciclo).values_list('colaborador_id', flat=True)
+        if not metricas:
+            aval.pontualidade = kpis.get('pontualidade', 3)
+            aval.produtividade = kpis.get('produtividade', 3)
+            aval.qualidade_trabalho = kpis.get('qualidade_trabalho', 3)
+            aval.trabalho_equipa = kpis.get('trabalho_equipa', 3)
+            aval.iniciativa = kpis.get('iniciativa', 3)
+            aval.save(update_fields=['pontualidade', 'produtividade', 'qualidade_trabalho', 'trabalho_equipa', 'iniciativa'])
+
+        messages.success(request, 'Avaliação registada.')
+        return redirect('rh_admin_ciclo_inst_detalhe', pk=ciclo.pk)
+
+    cols_avaliaveis = ColaboradorInstitucional.objects.filter(estado='Ativo')
+    if not col_pk:
+        cols_avaliaveis = cols_avaliaveis.exclude(
+            pk__in=AvaliacaoInstitucional.objects.filter(ciclo=ciclo).values_list('colaborador', flat=True)
+        )
+
+    metricas = ciclo.metricas.all()
+    kpis_list = []
+    if metricas:
+        for m in metricas:
+            nota_obj = aval.notas_metricas.filter(metrica=m).first() if aval else None
+            kpis_list.append((f'metrica_{m.pk}', m.nome, m.descricao, nota_obj.nota if nota_obj else 3))
+    else:
+        kpis_list = [
+            ('pontualidade',      'Pontualidade',          '', aval.pontualidade if aval else 3),
+            ('produtividade',     'Produtividade',         '', aval.produtividade if aval else 3),
+            ('qualidade_trabalho','Qualidade do Trabalho', '', aval.qualidade_trabalho if aval else 3),
+            ('trabalho_equipa',   'Trabalho em Equipa',    '', aval.trabalho_equipa if aval else 3),
+            ('iniciativa',        'Iniciativa',            '', aval.iniciativa if aval else 3),
+        ]
 
     ctx = _ctx_admin(request, sub='avaliacoes_inst', active_menu='RH_INST', extra={
-        'ciclo': ciclo,
-        'avaliacao': avaliacao,
-        'colaboradores': colaboradores,
-        'ja_avaliados': list(ja_avaliados),
-        'col_pk': col_pk,
+        'ciclo': ciclo, 'aval': aval, 'col': col,
+        'colaboradores': cols_avaliaveis,
+        'kpis_list': kpis_list,
     })
     return render(request, 'rh/admin/avaliacao_inst_form.html', ctx)
+
+
+@_requer_admin_ou_permissoes('gerir_avaliacoes_inst')
+def admin_avaliacao_inst_detalhe_view(request, ciclo_pk, col_pk):
+    ciclo = get_object_or_404(CicloAvaliacaoInstitucional, pk=ciclo_pk)
+    col = get_object_or_404(ColaboradorInstitucional, pk=col_pk)
+    aval = get_object_or_404(AvaliacaoInstitucional, ciclo=ciclo, colaborador=col)
+
+    metricas = ciclo.metricas.all()
+    kpis_list = []
+    if metricas:
+        for m in metricas:
+            nota_obj = aval.notas_metricas.filter(metrica=m).first()
+            kpis_list.append((f'metrica_{m.pk}', m.nome, m.descricao, nota_obj.nota if nota_obj else 3, True))
+    else:
+        kpis_list = [
+            ('pontualidade',      'Pontualidade',          '', getattr(aval, 'pontualidade', 3), True),
+            ('produtividade',     'Produtividade',         '', getattr(aval, 'produtividade', 3), True),
+            ('qualidade_trabalho','Qualidade do Trabalho', '', getattr(aval, 'qualidade_trabalho', 3), True),
+            ('trabalho_equipa',   'Trabalho em Equipa',    '', getattr(aval, 'trabalho_equipa', 3), True),
+            ('iniciativa',        'Iniciativa',            '', getattr(aval, 'iniciativa', 3), True),
+        ]
+
+    ctx = _ctx_admin(request, sub='avaliacoes_inst', active_menu='RH_INST', extra={
+        'ciclo': ciclo, 'aval': aval, 'col': col,
+        'colaboradores': [], 'kpis_list': kpis_list, 'readonly': True,
+    })
+    return render(request, 'rh/admin/avaliacao_inst_form.html', ctx)
+
+
+@_requer_admin_ou_permissoes('gerir_avaliacoes_inst')
+def admin_avaliacao_inst_apagar_view(request, ciclo_pk, col_pk):
+    if request.method == 'POST':
+        ciclo = get_object_or_404(CicloAvaliacaoInstitucional, pk=ciclo_pk)
+        aval = get_object_or_404(AvaliacaoInstitucional, ciclo=ciclo, colaborador__pk=col_pk)
+        nome = aval.colaborador.nome
+        aval.delete()
+        messages.success(request, f'Avaliação de {nome} removida.')
+    return redirect('rh_admin_ciclo_inst_detalhe', pk=ciclo_pk)
 
 
 @_requer_admin_ou_permissoes('processar_salarios_inst')
