@@ -86,6 +86,7 @@ urlpatterns = [
     # URLs Públicas ATS (não requerem autenticação)
     path('candidatar/<uuid:link_uuid>/', views_public.candidatura_externa_view, name='candidatura_externa'),
     path('vaga/<uuid:link_uuid>/', views_public.vaga_publica_view, name='vaga_publica'),
+    path('candidatura/<str:token>/pdf/', views_public.candidatura_pdf_view, name='candidatura_pdf'),
 
     # Recursos Humanos
     path('rh/', include('rh.urls')),
