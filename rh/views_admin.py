@@ -935,15 +935,91 @@ def admin_salarios_inst_view(request):
     return render(request, 'rh/admin/salarios_inst_lista.html', ctx)
 
 
+def _criar_recibo_inst(proc, col, mes, ano, subsidios_inst, subsidio_colab_ids):
+    """Cria o recibo de um colaborador institucional, calculando faltas, IRT, INSS e subsídios."""
+    from users.models import (
+        ReciboSalarialInstitucional, SubsidioReciboInstitucional, PresencaInstitucional,
+    )
+    from .tax_utils import _calcular_irt, DIAS_UTEIS_MES
+    from decimal import Decimal
+
+    salario = col.salario_base or Decimal('0')
+    faltas = PresencaInstitucional.objects.filter(
+        colaborador=col, data__month=mes, data__year=ano,
+        tipo__in=['Falta', 'Falta_Justificada'], estado='Aprovado',
+    ).count()
+    desconto_faltas = (salario / DIAS_UTEIS_MES * faltas).quantize(Decimal('0.01')) if faltas > 0 else Decimal('0')
+    salario_apos_faltas = max(salario - desconto_faltas, Decimal('0'))
+    irt = _calcular_irt(salario_apos_faltas)
+    inss_trab = (salario_apos_faltas * Decimal('0.03')).quantize(Decimal('0.01'))
+    inss_ent = (salario_apos_faltas * Decimal('0.08')).quantize(Decimal('0.01'))
+
+    subsidios_aplicaveis = []
+    for subsidio in subsidios_inst:
+        if subsidio.apenas_especificos:
+            if col.id in subsidio_colab_ids.get(subsidio.pk, set()):
+                subsidios_aplicaveis.append(subsidio)
+        else:
+            subsidios_aplicaveis.append(subsidio)
+
+    total_subsidios = Decimal('0')
+    for subsidio in subsidios_aplicaveis:
+        if subsidio.tipo_calculo == 'PERCENTUAL':
+            total_subsidios += (salario * subsidio.percentual) / 100 if subsidio.percentual and salario else subsidio.valor_padrao
+        elif subsidio.tipo_calculo == 'DIAS_TRABALHO':
+            total_subsidios += subsidio.valor_padrao * 22
+        elif subsidio.tipo_calculo == 'DEPENDENTES':
+            total_subsidios += subsidio.valor_padrao * 1
+        else:
+            total_subsidios += subsidio.valor_padrao
+
+    recibo, recibo_criado = ReciboSalarialInstitucional.objects.get_or_create(
+        processamento=proc, colaborador=col,
+        defaults={
+            'salario_base': salario,
+            'subsidio_alimentacao': Decimal('0'),
+            'subsidio_transporte': Decimal('0'),
+            'outros_subsidios': total_subsidios,
+            'outros_descontos': desconto_faltas,
+            'irt': irt,
+            'inss_trabalhador': inss_trab,
+            'inss_entidade': inss_ent,
+        }
+    )
+
+    if recibo_criado:
+        for subsidio in subsidios_aplicaveis:
+            if subsidio.tipo_calculo == 'PERCENTUAL':
+                v = (salario * subsidio.percentual) / 100 if subsidio.percentual and salario else subsidio.valor_padrao
+            elif subsidio.tipo_calculo == 'DIAS_TRABALHO':
+                v = subsidio.valor_padrao * 22
+            elif subsidio.tipo_calculo == 'DEPENDENTES':
+                v = subsidio.valor_padrao * 1
+            else:
+                v = subsidio.valor_padrao
+            SubsidioReciboInstitucional.objects.get_or_create(
+                recibo=recibo, subsidio=subsidio,
+                defaults={'valor': v, 'valor_padrao': subsidio.valor_padrao},
+            )
+    return recibo
+
+
 @_requer_admin_ou_permissoes('processar_salarios_inst')
 def admin_salario_inst_novo_view(request):
     from users.models import (
         ColaboradorInstitucional, ProcessamentoSalarialInstitucional,
-        ReciboSalarialInstitucional, SubsidioInstitucional,
-        SubsidioReciboInstitucional, PresencaInstitucional,
+        SubsidioInstitucional,
     )
-    from .tax_utils import _calcular_irt, MESES, _dec, DIAS_UTEIS_MES
-    from decimal import Decimal
+    from .tax_utils import MESES
+
+    colaboradores = ColaboradorInstitucional.objects.filter(estado='Ativo')
+
+    def _render(extra=None):
+        ctx = _ctx_admin(request, sub='salarios_inst', active_menu='RH_INST', extra={
+            'colaboradores': colaboradores, 'meses': MESES,
+            'ano_atual': timezone.now().year, **(extra or {}),
+        })
+        return render(request, 'rh/admin/salario_inst_novo.html', ctx)
 
     if request.method == 'POST':
         mes = int(request.POST.get('mes') or 1)
@@ -952,7 +1028,12 @@ def admin_salario_inst_novo_view(request):
             mes=mes, ano=ano, defaults={'estado': 'Rascunho'}
         )
         if not criado:
-            return redirect('rh_admin_salario_inst_detalhe', pk=proc.pk)
+            return _render({'erro': f'Já existe processamento para {MESES[mes-1]}/{ano}.'})
+
+        colaboradores_ids = set(map(int, request.POST.getlist('colaboradores')))
+        cols_processar = [c for c in colaboradores if c.pk in colaboradores_ids]
+        if not cols_processar:
+            return _render({'erro': 'Seleccione pelo menos um colaborador para processar.'})
 
         subsidios_inst = list(SubsidioInstitucional.objects.filter(ativo=True))
         subsidio_colab_ids = {}
@@ -960,84 +1041,16 @@ def admin_salario_inst_novo_view(request):
             if s.apenas_especificos:
                 subsidio_colab_ids[s.pk] = set(s.colaboradores_especificos.values_list('id', flat=True))
 
-        colaboradores_ids = request.POST.getlist('colaboradores')
-        colaboradores_qs = ColaboradorInstitucional.objects.filter(estado='Ativo')
-        if colaboradores_ids:
-            colaboradores_qs = colaboradores_qs.filter(pk__in=colaboradores_ids)
-        for col in colaboradores_qs:
-            salario = col.salario_base or Decimal('0')
-            faltas = PresencaInstitucional.objects.filter(
-                colaborador=col, data__month=mes, data__year=ano,
-                tipo__in=['Falta', 'Falta_Justificada'], estado='Aprovado',
-            ).count()
-            dias_uteis = DIAS_UTEIS_MES
-            desconto_faltas = (salario / dias_uteis * faltas).quantize(Decimal('0.01')) if faltas > 0 else Decimal('0')
-            salario_apos_faltas = max(salario - desconto_faltas, Decimal('0'))
-            irt = _calcular_irt(salario_apos_faltas)
-            inss_trab = (salario_apos_faltas * Decimal('0.03')).quantize(Decimal('0.01'))
-            inss_ent = (salario_apos_faltas * Decimal('0.08')).quantize(Decimal('0.01'))
+        for col in cols_processar:
+            _criar_recibo_inst(proc, col, mes, ano, subsidios_inst, subsidio_colab_ids)
 
-            subsidios_aplicaveis = []
-            for subsidio in subsidios_inst:
-                if subsidio.apenas_especificos:
-                    if col.id in subsidio_colab_ids.get(subsidio.pk, set()):
-                        subsidios_aplicaveis.append(subsidio)
-                else:
-                    subsidios_aplicaveis.append(subsidio)
-
-            total_subsidios = Decimal('0')
-            for subsidio in subsidios_aplicaveis:
-                if subsidio.tipo_calculo == 'PERCENTUAL':
-                    if subsidio.percentual and salario:
-                        total_subsidios += (salario * subsidio.percentual) / 100
-                    else:
-                        total_subsidios += subsidio.valor_padrao
-                elif subsidio.tipo_calculo == 'DIAS_TRABALHO':
-                    total_subsidios += subsidio.valor_padrao * 22
-                elif subsidio.tipo_calculo == 'DEPENDENTES':
-                    total_subsidios += subsidio.valor_padrao * 1
-                else:
-                    total_subsidios += subsidio.valor_padrao
-
-            recibo, recibo_criado = ReciboSalarialInstitucional.objects.get_or_create(
-                processamento=proc, colaborador=col,
-                defaults={
-                    'salario_base': salario,
-                    'subsidio_alimentacao': Decimal('0'),
-                    'subsidio_transporte': Decimal('0'),
-                    'outros_subsidios': total_subsidios,
-                    'outros_descontos': desconto_faltas,
-                    'irt': irt,
-                    'inss_trabalhador': inss_trab,
-                    'inss_entidade': inss_ent,
-                }
-            )
-
-            if recibo_criado:
-                for subsidio in subsidios_aplicaveis:
-                    if subsidio.tipo_calculo == 'PERCENTUAL':
-                        v = (salario * subsidio.percentual) / 100 if subsidio.percentual and salario else subsidio.valor_padrao
-                    elif subsidio.tipo_calculo == 'DIAS_TRABALHO':
-                        v = subsidio.valor_padrao * 22
-                    elif subsidio.tipo_calculo == 'DEPENDENTES':
-                        v = subsidio.valor_padrao * 1
-                    else:
-                        v = subsidio.valor_padrao
-                    SubsidioReciboInstitucional.objects.get_or_create(
-                        recibo=recibo, subsidio=subsidio,
-                        defaults={'valor': v, 'valor_padrao': subsidio.valor_padrao},
-                    )
+        if proc.total_liquido == 0:
+            proc.delete()
+            return _render({'erro': 'Não é possível gerar o processamento porque o total líquido é 0,00 KZ. Verifique os salários base e subsídios dos colaboradores ativos.'})
 
         return redirect('rh_admin_salario_inst_detalhe', pk=proc.pk)
 
-    hoje = timezone.now().date()
-    cols = ColaboradorInstitucional.objects.filter(estado='Ativo')
-    anos = list(range(2023, hoje.year + 2))
-    ctx = _ctx_admin(request, sub='salarios_inst', active_menu='RH_INST', extra={
-        'colaboradores': cols, 'meses': list(enumerate(MESES, 1)),
-        'anos': anos, 'ano_atual': hoje.year,
-    })
-    return render(request, 'rh/admin/salario_inst_novo.html', ctx)
+    return _render()
 
 
 @_requer_admin_ou_permissoes('processar_salarios_inst')
@@ -1123,6 +1136,38 @@ def admin_salario_inst_detalhe_view(request, pk):
                 messages.success(request, 'Processamento reaberto.')
             else:
                 messages.error(request, 'Apenas processamentos "Processado" podem ser reabertos.')
+
+        elif action == 'atualizar_colaboradores':
+            if proc.estado != 'Rascunho':
+                messages.error(request, 'Apenas processamentos em Rascunho podem ter a lista de colaboradores alterada.')
+                return redirect('rh_admin_salario_inst_detalhe', pk=proc.pk)
+            from users.models import ColaboradorInstitucional, ReciboSalarialInstitucional
+            cols_selecionados = set(map(int, request.POST.getlist('colaboradores')))
+            cols_atuais = set(recibos.values_list('colaborador_id', flat=True))
+            ids_adicionar = cols_selecionados - cols_atuais
+            ids_remover = cols_atuais - cols_selecionados
+            if ids_adicionar:
+                cols_novos = ColaboradorInstitucional.objects.filter(pk__in=ids_adicionar, estado='Ativo')
+                subsidios_inst = list(SubsidioInstitucional.objects.filter(ativo=True))
+                subsidio_colab_ids = {}
+                for s in subsidios_inst:
+                    if s.apenas_especificos:
+                        subsidio_colab_ids[s.pk] = set(s.colaboradores_especificos.values_list('id', flat=True))
+                for col in cols_novos:
+                    _criar_recibo_inst(proc, col, proc.mes, proc.ano, subsidios_inst, subsidio_colab_ids)
+            if ids_remover:
+                ReciboSalarialInstitucional.objects.filter(processamento=proc, colaborador_id__in=ids_remover).delete()
+            n_adicionados = len(ids_adicionar)
+            n_removidos = len(ids_remover)
+            partes = []
+            if n_adicionados:
+                partes.append(f'{n_adicionados} colaborador{"es" if n_adicionados != 1 else ""} adicionado{"s" if n_adicionados != 1 else ""}')
+            if n_removidos:
+                partes.append(f'{n_removidos} colaborador{"es" if n_removidos != 1 else ""} removido{"s" if n_removidos != 1 else ""}')
+            if partes:
+                messages.success(request, f'Lista de colaboradores actualizada: {", ".join(partes)}.')
+            else:
+                messages.info(request, 'Nenhuma alteração na lista de colaboradores.')
         return redirect('rh_admin_salario_inst_detalhe', pk=proc.pk)
 
     subsidios_ativos = SubsidioInstitucional.objects.filter(ativo=True)
@@ -1152,6 +1197,8 @@ def admin_salario_inst_detalhe_view(request, pk):
     ctx = _ctx_admin(request, sub='salarios_inst', active_menu='RH_INST', extra={
         'proc': proc, 'recibos': recibos, 'meses': MESES,
         'subsidios_ativos': subsidios_ativos,
+        'todas_cols': ColaboradorInstitucional.objects.filter(estado='Ativo'),
+        'ids_processados': list(recibos.values_list('colaborador_id', flat=True)),
     })
     return render(request, 'rh/admin/salario_inst_detalhe.html', ctx)
 
