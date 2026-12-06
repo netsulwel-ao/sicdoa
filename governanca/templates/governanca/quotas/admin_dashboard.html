@@ -217,7 +217,7 @@
         <i class="fas fa-search"></i> Buscar
       </button>
     </div>
-    <div id="resultado-membros" class="mt-4 text-sm text-gray-500">Digite o nome ou cédula e clique em Buscar.</div>
+    <div id="resultado-membros" class="mt-4 text-sm text-gray-500"><div class="flex items-center gap-2 text-gray-400"><i class="fas fa-spinner fa-spin"></i> A carregar membros...</div></div>
   </div>
 
   <!-- Modal Isenção -->
@@ -373,9 +373,8 @@ async function verificarVencimentos() {
 // ─── Gestão de Estado ────────────────────────────────────────────────
 function buscarMembros() {
   var q = document.getElementById('busca-membro').value.trim();
-  if (!q) return;
   var el = document.getElementById('resultado-membros');
-  el.innerHTML = '<div class="flex items-center gap-2 text-gray-400"><i class="fas fa-spinner fa-spin"></i> A buscar...</div>';
+  el.innerHTML = '<div class="flex items-center gap-2 text-gray-400"><i class="fas fa-spinner fa-spin"></i> A carregar...</div>';
   fetch('{% url "governanca_api_quotas_buscar_membros" %}?q=' + encodeURIComponent(q))
     .then(function(r) { return r.json(); }).then(function(d) {
       if (!d.membros || d.membros.length === 0) { el.innerHTML = '<div class="flex items-center gap-2 text-gray-400 py-3"><i class="fas fa-search"></i> Nenhum membro encontrado.</div>'; return; }
@@ -389,7 +388,9 @@ function buscarMembros() {
         html += '<p class="text-xs text-gray-500">' + (m.cedula || '—') + ' &middot; <span class="font-medium ' + corEstado + ' px-1.5 py-0.5 rounded-full">' + (m.estado_financeiro || 'Regular') + '</span></p></div></div>';
         html += '<div class="flex items-center gap-2 shrink-0">';
         html += '<select id="estado-' + m.id + '" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-medium focus:ring-2 focus:ring-primary outline-none">';
-        html += '<option value="Regular">Regular</option><option value="Irregular">Irregular</option><option value="Suspenso">Suspenso</option>';
+        ['Regular', 'Irregular', 'Suspenso'].forEach(function(op) {
+          html += '<option value="' + op + '"' + (m.estado_financeiro === op ? ' selected' : '') + '>' + op + '</option>';
+        });
         html += '</select>';
         html += '<button onclick="definirEstado(' + m.id + ')" class="px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors shadow-sm" title="Aplicar"><i class="fas fa-check"></i></button>';
         html += '</div></div>';
@@ -398,6 +399,10 @@ function buscarMembros() {
       el.innerHTML = html;
     }).catch(function() { el.innerHTML = '<span class="text-red-500">Erro ao buscar membros.</span>'; });
 }
+document.addEventListener('DOMContentLoaded', buscarMembros);
+document.getElementById('busca-membro')?.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { e.preventDefault(); buscarMembros(); }
+});
 async function definirEstado(pk) {
   var estado = document.getElementById('estado-' + pk).value;
   const ok = await showConfirm('Definir Estado', 'Definir estado para ' + estado + '?'); if (!ok) return;

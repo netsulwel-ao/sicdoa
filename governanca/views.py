@@ -2862,8 +2862,9 @@ def api_quotas_buscar_membros(request):
     if q:
         membros = membros.filter(
             Q(nome__icontains=q) | Q(email__icontains=q) | Q(nif__icontains=q)
-        )
-    membros = membros.order_by('nome')[:20]
+        ).order_by('nome')[:20]
+    else:
+        membros = membros.order_by('nome')
     data = []
     for m in membros:
         ef = EstadoFinanceiro.objects.filter(despachante_id=m.id).first()
