@@ -2777,7 +2777,9 @@ document.addEventListener('DOMContentLoaded', function() {
   ['valor_fob', 'moeda_fob', 'valor_seguro', 'moeda_seguro', 'valor_frete', 'moeda_frete'].forEach(fieldId => {
     const field = document.getElementById(fieldId);
     if (field) {
-      field.addEventListener('change', function() {
+      // .on('change') via jQuery: apanha também as mudanças feitas no Select2 das moedas
+      // (o Select2 dispara 'change' pelo jQuery, que não aciona listeners nativos).
+      $(field).on('change', function() {
         if (typeof calcularValoresConvertidos === 'function') {
           calcularValoresConvertidos().then(() => {
             const montante = window.PVI(document.getElementById('montante_aduaneiro_kz'));
@@ -2794,7 +2796,7 @@ document.addEventListener('DOMContentLoaded', function() {
           }
         }
       });
-      field.addEventListener('input', function() {
+      $(field).on('input', function() {
         clearTimeout(field._calcTimer);
         field._calcTimer = setTimeout(function() {
           if (typeof calcularValoresConvertidos === 'function') {
