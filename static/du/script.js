@@ -2514,6 +2514,34 @@ function limparValoresRepartidos(tipo) {
 }
 
 /**
+ * Taxas oficiais do BNA (Banco Nacional de Angola) face ao AOA.
+ * Fonte: https://allratestoday.com/api/open/central-bank/bna
+ * Cache de 6 horas (o BNA publica a tabela uma vez por dia útil).
+ * @returns {Promise<Object>} - Mapa { 'USD': 913, 'EUR': 979.92, ... }
+ */
+async function obterTaxasBnaAoa() {
+  const cacheKey = 'bna_rates_aoa';
+  const cached = localStorage.getItem(cacheKey);
+  if (cached) {
+    const { taxas, timestamp } = JSON.parse(cached);
+    const seisHoras = 6 * 60 * 60 * 1000;
+    if (Date.now() - timestamp < seisHoras) return taxas;
+  }
+
+  const response = await fetch('https://allratestoday.com/api/open/central-bank/bna');
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+  const data = await response.json();
+  const taxas = {};
+  (data.rates || []).forEach(function (r) {
+    if (r.quote === 'AOA' && r.type === 'reference') taxas[r.base] = r.value;
+  });
+
+  localStorage.setItem(cacheKey, JSON.stringify({ taxas, timestamp: Date.now() }));
+  return taxas;
+}
+
+/**
  * Obter taxa de câmbio com fallback e cache
  * @param {string} moeda - 'USD', 'EUR', etc.
  * @returns {Promise<number>} - Taxa de câmbio para AOA (KZ)
@@ -2548,8 +2576,24 @@ async function obterTaxaCambioDinamica(moeda) {
     'AED': 250.58    // Aproximadamente 251 KZ por AED
   };
   
+  // 1) Fonte preferida: taxa oficial do BNA (mais fiável para efeitos aduaneiros)
   try {
-    // Fonte em tempo real: @fawazahmed0/currency-api (via jsDelivr)
+    const taxasBna = await obterTaxasBnaAoa();
+    const taxaBna = taxasBna[moeda];
+    if (taxaBna > 0) {
+      localStorage.setItem(cacheKey, JSON.stringify({
+        taxa: taxaBna,
+        timestamp: Date.now()
+      }));
+      console.log(`Taxa de câmbio oficial do BNA: ${moeda} → AOA = ${taxaBna}`);
+      return taxaBna;
+    }
+  } catch (error) {
+    console.warn(`Falha ao obter taxa oficial do BNA para ${moeda}:`, error);
+  }
+
+  // 2) Fonte alternativa: @fawazahmed0/currency-api (via jsDelivr)
+  try {
     // Inclui o Kwanza (AOA), que o Frankfurter/BCE não disponibiliza.
     const codigo = moeda.toLowerCase();
     const response = await fetch(`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${codigo}.json`);
