@@ -5088,8 +5088,11 @@ Administração SICDOA — CDOA Angola
         <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;margin-bottom:24px;">
           <tr><td style="padding:20px 24px;">
             <p style="margin:0 0 12px;font-size:13px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">As suas credenciais</p>
-            <p style="margin:0 0 10px;font-size:14px;color:#374151;"><strong>Email:</strong>&nbsp;{usuario.email}</p>
-            <p style="margin:0;font-size:14px;color:#374151;"><strong>Senha:</strong>&nbsp;<code style="background:#e0f2fe;padding:3px 10px;border-radius:5px;font-size:15px;letter-spacing:.08em;">{senha}</code></p>
+            <p style="margin:0 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Email</p>
+            <div style="-webkit-user-select:all;user-select:all;background:#fff;border:1px solid #bae6fd;border-radius:6px;padding:10px 14px;margin:0 0 14px;font-size:15px;color:#0f172a;word-break:break-all;">{usuario.email}</div>
+            <p style="margin:0 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Password</p>
+            <div style="-webkit-user-select:all;user-select:all;background:#fff;border:1px solid #bae6fd;border-radius:6px;padding:10px 14px;margin:0;font-size:15px;color:#0f172a;letter-spacing:.08em;font-family:'Courier New',monospace;">{senha}</div>
+            <p style="margin:12px 0 0;font-size:12px;color:#64748b;">Clique sobre o email ou a password para selecionar o valor completo e copie (Ctrl+C) sem espaços indesejados.</p>
           </td></tr>
         </table>
         <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
