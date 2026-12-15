@@ -18,7 +18,7 @@ from .acesso import obter_acesso_admin
 from .models import Banca, FilialBanca, Colaborador, GestorFilial
 from .tax_utils import _hash_password
 from users.models import Usuario
-from utils.email_utils import gerar_senha_aleatoria, _enviar
+from utils.email_utils import gerar_senha_aleatoria, _enviar, construir_email_credenciais
 from utils.validators import limpar_nif, nif_ja_existe, nif_valido
 
 
@@ -112,75 +112,13 @@ Atenciosamente,
 Administração SICDOA — CDOA Angola
 """
 
-    html = f"""
-<!DOCTYPE html>
-<html lang="pt">
-<body style="margin:0;padding:0;background:#f6f7f8;font-family:'Segoe UI',Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0">
-  <tr><td align="center" style="padding:40px 20px;">
-    <table width="560" cellpadding="0" cellspacing="0"
-           style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08);">
-      <!-- Header -->
-      <tr><td style="background:linear-gradient(135deg,#137fec,#0ea5e9);padding:32px 40px;">
-        <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">CDOA Sistema</h1>
-        <p style="margin:6px 0 0;color:rgba(255,255,255,.85);font-size:14px;">Credenciais de Acesso ao SICDOA</p>
-      </td></tr>
-      <!-- Body -->
-      <tr><td style="padding:36px 40px;">
-        <p style="margin:0 0 16px;color:#374151;font-size:15px;">
-          Prezado(a) <strong>{despachante.nome}</strong>,
-        </p>
-        <p style="margin:0 0 24px;color:#6b7280;font-size:14px;line-height:1.6;">
-          A sua conta no Sistema SICDOA foi configurada. Utilize as credenciais abaixo para aceder à plataforma.
-        </p>
-        <!-- Credenciais -->
-        <table width="100%" cellpadding="0" cellspacing="0"
-               style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;margin-bottom:24px;">
-          <tr><td style="padding:20px 24px;">
-            <p style="margin:0 0 12px;font-size:13px;color:#0369a1;font-weight:600;
-                      text-transform:uppercase;letter-spacing:.05em;">As suas credenciais</p>
-            <p style="margin:0 0 10px;font-size:14px;color:#374151;">
-              <strong>Email:</strong>&nbsp;{despachante.email}
-            </p>
-            <p style="margin:0;font-size:14px;color:#374151;">
-              <strong>Senha:</strong>&nbsp;
-              <code style="background:#e0f2fe;padding:3px 10px;border-radius:5px;
-                           font-size:15px;letter-spacing:.08em;">{senha}</code>
-            </p>
-          </td></tr>
-        </table>
-        <!-- Botão -->
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
-          <tr><td align="center">
-            <a href="{link_login}"
-               style="display:inline-block;background:#137fec;color:#fff;text-decoration:none;
-                      font-size:15px;font-weight:600;padding:14px 36px;border-radius:10px;">
-              Iniciar sessão no SICDOA
-            </a>
-          </td></tr>
-          <tr><td align="center" style="padding-top:10px;">
-            <p style="margin:0;font-size:12px;color:#9ca3af;">
-              Ou aceda directamente:
-              <a href="{link_login}" style="color:#137fec;">{link_login}</a>
-            </p>
-          </td></tr>
-        </table>
-        <p style="margin:0;color:#ef4444;font-size:13px;font-weight:600;">
-          Por segurança, altere a sua senha após o primeiro acesso.
-        </p>
-      </td></tr>
-      <!-- Footer -->
-      <tr><td style="background:#f9fafb;padding:20px 40px;border-top:1px solid #e5e7eb;">
-        <p style="margin:0;color:#9ca3af;font-size:12px;">
-          © 2026 CDOA Sistema · Câmara dos Despachantes Oficiais de Angola
-        </p>
-      </td></tr>
-    </table>
-  </td></tr>
-</table>
-</body>
-</html>
-"""
+    html = construir_email_credenciais(
+        nome=despachante.nome,
+        email=despachante.email,
+        senha=senha,
+        link_login=link_login,
+        mensagem_intro="A sua conta no Sistema SICDOA foi configurada. Utilize as credenciais abaixo para aceder à plataforma.",
+    )
     return _enviar(assunto, texto, html, despachante.email)
 
 

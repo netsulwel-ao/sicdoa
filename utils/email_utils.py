@@ -183,6 +183,82 @@ def _enviar(assunto, texto, html, destinatarios, anexos=None):
     return True, "Email em envio"
 
 
+# ─── Credenciais (HTML partilhado) ────────────────────────────────────────────
+
+def construir_email_credenciais(nome, email, senha, link_login, mensagem_intro):
+    """
+    Constrói o HTML (compatível com os clientes de email) do email de credenciais.
+
+    O email e a senha ficam em caixas isoladas com 'user-select: all', para que um
+    único clique selecione o valor completo e a cópia não inclua espaços indesejados.
+    Usa tabelas com role="presentation" para não interferir com leitores de ecrã.
+    """
+    return f"""<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body style="margin:0;padding:0;background:#eef2f7;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;">
+  <tr><td align="center" style="padding:40px 16px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(15,23,42,.08);">
+      <!-- Cabeçalho -->
+      <tr><td bgcolor="#137fec" style="background:#137fec;padding:36px 40px;">
+        <span style="display:inline-block;background:#ffffff;color:#137fec;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:999px;">SICDOA · CDOA</span>
+        <h1 style="margin:16px 0 0;color:#ffffff;font-size:24px;line-height:1.3;font-weight:700;">Credenciais de Acesso</h1>
+        <p style="margin:8px 0 0;color:#dbeafe;font-size:14px;">A sua conta está pronta a utilizar.</p>
+      </td></tr>
+      <!-- Introdução -->
+      <tr><td style="padding:36px 40px 0;">
+        <p style="margin:0 0 14px;color:#111827;font-size:16px;font-weight:600;">Prezado(a) {nome},</p>
+        <p style="margin:0;color:#64748b;font-size:14px;line-height:1.7;">{mensagem_intro}</p>
+      </td></tr>
+      <!-- Credenciais -->
+      <tr><td style="padding:24px 40px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f7ff;border:1px solid #cfe3fb;border-radius:14px;">
+          <tr><td style="padding:22px 24px;">
+            <p style="margin:0 0 16px;font-size:12px;color:#2563eb;font-weight:700;text-transform:uppercase;letter-spacing:.07em;">As suas credenciais</p>
+            <p style="margin:0 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">Email</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #cfe3fb;border-radius:8px;">
+              <tr><td style="-webkit-user-select:all;user-select:all;padding:12px 14px;font-size:15px;color:#0f172a;word-break:break-all;">{email}</td></tr>
+            </table>
+            <p style="margin:16px 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">Senha</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #cfe3fb;border-radius:8px;">
+              <tr><td style="-webkit-user-select:all;user-select:all;padding:12px 14px;font-size:16px;color:#0f172a;letter-spacing:.14em;font-family:'Courier New',Consolas,monospace;">{senha}</td></tr>
+            </table>
+            <p style="margin:14px 0 0;font-size:12px;color:#64748b;line-height:1.5;">Clique sobre o email ou a senha para selecionar o valor completo e copie (Ctrl+C) sem espaços indesejados.</p>
+          </td></tr>
+        </table>
+      </td></tr>
+      <!-- Aviso de segurança -->
+      <tr><td style="padding:20px 40px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;">
+          <tr><td style="padding:14px 16px;font-size:13px;color:#9a3412;line-height:1.5;"><strong>Por segurança:</strong> altere a sua senha no primeiro acesso.</td></tr>
+        </table>
+      </td></tr>
+      <!-- Botão de acesso -->
+      <tr><td align="center" style="padding:28px 40px 0;">
+        <table role="presentation" cellpadding="0" cellspacing="0">
+          <tr><td align="center" bgcolor="#137fec" style="background:#137fec;border-radius:10px;">
+            <a href="{link_login}" style="display:inline-block;padding:15px 40px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Iniciar sessão no SICDOA</a>
+          </td></tr>
+        </table>
+        <p style="margin:16px 0 0;font-size:12px;color:#94a3b8;line-height:1.6;">Se o botão não funcionar, copie este link:<br><a href="{link_login}" style="color:#137fec;word-break:break-all;">{link_login}</a></p>
+      </td></tr>
+      <tr><td style="height:32px;line-height:32px;font-size:0;">&nbsp;</td></tr>
+      <!-- Rodapé -->
+      <tr><td bgcolor="#f8fafc" style="background:#f8fafc;padding:22px 40px;border-top:1px solid #e5e7eb;">
+        <p style="margin:0;color:#94a3b8;font-size:12px;line-height:1.5;">© 2026 CDOA Sistema · Câmara dos Despachantes Oficiais de Angola</p>
+        <p style="margin:6px 0 0;color:#cbd5e1;font-size:11px;">Esta é uma mensagem automática, por favor não responda.</p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>"""
+
+
 # ─── Colaboradores ────────────────────────────────────────────────────────────
 
 def enviar_senha_colaborador(colaborador, senha):
@@ -208,59 +284,13 @@ Atenciosamente,
 Equipa SICDOA
 """
 
-    html = f"""
-<!DOCTYPE html>
-<html lang="pt">
-<body style="margin:0;padding:0;background:#f6f7f8;font-family:'Segoe UI',Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0">
-  <tr><td align="center" style="padding:40px 20px;">
-    <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08);">
-      <!-- Header -->
-      <tr><td style="background:linear-gradient(135deg,#137fec,#0ea5e9);padding:32px 40px;">
-        <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">CDOA Sistema</h1>
-        <p style="margin:6px 0 0;color:rgba(255,255,255,.85);font-size:14px;">Credenciais de Acesso</p>
-      </td></tr>
-      <!-- Body -->
-      <tr><td style="padding:36px 40px;">
-        <p style="margin:0 0 16px;color:#374151;font-size:15px;">Prezado(a) <strong>{colaborador.nome}</strong>,</p>
-        <p style="margin:0 0 24px;color:#6b7280;font-size:14px;line-height:1.6;">
-          A sua conta no Sistema SICDOA foi criada. Utilize as credenciais abaixo para aceder.
-        </p>
-        <!-- Credenciais -->
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;margin-bottom:24px;">
-          <tr><td style="padding:20px 24px;">
-            <p style="margin:0 0 12px;font-size:13px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">As suas credenciais</p>
-            <p style="margin:0 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Email</p>
-            <div style="-webkit-user-select:all;user-select:all;background:#fff;border:1px solid #bae6fd;border-radius:6px;padding:10px 14px;margin:0 0 14px;font-size:15px;color:#0f172a;word-break:break-all;">{colaborador.email}</div>
-            <p style="margin:0 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Senha</p>
-            <div style="-webkit-user-select:all;user-select:all;background:#fff;border:1px solid #bae6fd;border-radius:6px;padding:10px 14px;margin:0;font-size:15px;color:#0f172a;letter-spacing:.08em;font-family:'Courier New',monospace;">{senha}</div>
-            <p style="margin:12px 0 0;font-size:12px;color:#64748b;">Clique sobre o email ou a senha para selecionar o valor completo e copie (Ctrl+C) sem espaços indesejados.</p>
-          </td></tr>
-        </table>
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
-          <tr><td align="center">
-            <a href="{link_login}" style="display:inline-block;background:#137fec;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 32px;border-radius:10px;">
-              Iniciar sessão no SICDOA
-            </a>
-          </td></tr>
-          <tr><td align="center" style="padding-top:12px;">
-            <p style="margin:0;font-size:12px;color:#9ca3af;word-break:break-all;">
-              Ou copie este link: <a href="{link_login}" style="color:#137fec;">{link_login}</a>
-            </p>
-          </td></tr>
-        </table>
-        <p style="margin:0 0 8px;color:#ef4444;font-size:13px;font-weight:600;">Altere a sua senha no primeiro acesso.</p>
-      </td></tr>
-      <!-- Footer -->
-      <tr><td style="background:#f9fafb;padding:20px 40px;border-top:1px solid #e5e7eb;">
-        <p style="margin:0;color:#9ca3af;font-size:12px;">© 2026 CDOA Sistema · Câmara dos Despachantes Oficiais de Angola</p>
-      </td></tr>
-    </table>
-  </td></tr>
-</table>
-</body>
-</html>
-"""
+    html = construir_email_credenciais(
+        nome=colaborador.nome,
+        email=colaborador.email,
+        senha=senha,
+        link_login=link_login,
+        mensagem_intro="A sua conta no Sistema SICDOA foi criada. Utilize as credenciais abaixo para aceder.",
+    )
     return _enviar(assunto, texto, html, colaborador.email)
 
 

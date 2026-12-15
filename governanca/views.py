@@ -5049,7 +5049,7 @@ def _enviar_credenciais_utilizador(usuario, senha):
         return False, "Utilizador não tem email registado"
     from django.conf import settings
     from django.urls import reverse
-    from utils.email_utils import _enviar
+    from utils.email_utils import _enviar, construir_email_credenciais
 
     base = settings.SITE_URL.rstrip('/')
     link_login = f"{base}{reverse('login')}"
@@ -5071,45 +5071,13 @@ Atenciosamente,
 Administração SICDOA — CDOA Angola
 """
 
-    html = f"""
-<!DOCTYPE html>
-<html lang="pt">
-<body style="margin:0;padding:0;background:#f6f7f8;font-family:'Segoe UI',Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0">
-  <tr><td align="center" style="padding:40px 20px;">
-    <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08);">
-      <tr><td style="background:linear-gradient(135deg,#137fec,#0ea5e9);padding:32px 40px;">
-        <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">CDOA Sistema</h1>
-        <p style="margin:6px 0 0;color:rgba(255,255,255,.85);font-size:14px;">Credenciais de Acesso ao SICDOA</p>
-      </td></tr>
-      <tr><td style="padding:36px 40px;">
-        <p style="margin:0 0 16px;color:#374151;font-size:15px;">Prezado(a) <strong>{usuario.nome}</strong>,</p>
-        <p style="margin:0 0 24px;color:#6b7280;font-size:14px;line-height:1.6;">A sua conta no Sistema SICDOA foi criada. Utilize as credenciais abaixo para aceder à plataforma.</p>
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;margin-bottom:24px;">
-          <tr><td style="padding:20px 24px;">
-            <p style="margin:0 0 12px;font-size:13px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">As suas credenciais</p>
-            <p style="margin:0 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Email</p>
-            <div style="-webkit-user-select:all;user-select:all;background:#fff;border:1px solid #bae6fd;border-radius:6px;padding:10px 14px;margin:0 0 14px;font-size:15px;color:#0f172a;word-break:break-all;">{usuario.email}</div>
-            <p style="margin:0 0 6px;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Password</p>
-            <div style="-webkit-user-select:all;user-select:all;background:#fff;border:1px solid #bae6fd;border-radius:6px;padding:10px 14px;margin:0;font-size:15px;color:#0f172a;letter-spacing:.08em;font-family:'Courier New',monospace;">{senha}</div>
-            <p style="margin:12px 0 0;font-size:12px;color:#64748b;">Clique sobre o email ou a password para selecionar o valor completo e copie (Ctrl+C) sem espaços indesejados.</p>
-          </td></tr>
-        </table>
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
-          <tr><td align="center">
-            <a href="{link_login}" style="display:inline-block;background:#137fec;color:#fff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 36px;border-radius:10px;">Iniciar sessão no SICDOA</a>
-          </td></tr>
-        </table>
-        <p style="margin:0;color:#ef4444;font-size:13px;font-weight:600;">Por segurança, altere a sua senha após o primeiro acesso.</p>
-      </td></tr>
-      <tr><td style="background:#f9fafb;padding:20px 40px;border-top:1px solid #e5e7eb;">
-        <p style="margin:0;color:#9ca3af;font-size:12px;">© 2026 CDOA Sistema · Câmara dos Despachantes Oficiais de Angola</p>
-      </td></tr>
-    </table>
-  </td></tr>
-</table>
-</body>
-</html>"""
+    html = construir_email_credenciais(
+        nome=usuario.nome,
+        email=usuario.email,
+        senha=senha,
+        link_login=link_login,
+        mensagem_intro="A sua conta no Sistema SICDOA foi criada. Utilize as credenciais abaixo para aceder à plataforma.",
+    )
     return _enviar(assunto, texto, html, usuario.email)
 
 
