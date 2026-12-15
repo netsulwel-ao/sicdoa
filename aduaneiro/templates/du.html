@@ -823,7 +823,7 @@ label.form-label:not(.required) > .text-red-500 {
                   <div class="form-grid-4">
                     <div class="form-field">
                       <label class="form-label required">Valor FOB</label>
-                      <input type="text" inputmode="decimal" name="valor_fob" id="valor_fob" class="form-input calc-field moeda" placeholder="0,00"  title="Agregado automaticamente das adições" />
+                      <input type="text" inputmode="decimal" name="valor_fob" id="valor_fob" class="form-input calc-field moeda" placeholder="0,00"  title="Total declarado — deve corresponder à soma das adições" />
                     </div>
                     <div class="form-field">
                       <label class="form-label">Moeda</label>
@@ -831,8 +831,13 @@ label.form-label:not(.required) > .text-red-500 {
                         <option value="AOA" selected>AOA - Kwanza</option>
                         <option value="USD">USD - Dólar Americano</option>
                         <option value="EUR">EUR - Euro</option>
+                        <option value="GBP">GBP - Libra Esterlina</option>
                         <option value="CNY">CNY - Yuan Chinês</option>
-
+                        <option value="JPY">JPY - Iene Japonês</option>
+                        <option value="CHF">CHF - Franco Suíço</option>
+                        <option value="ZAR">ZAR - Rand Sul-Africano</option>
+                        <option value="BRL">BRL - Real Brasileiro</option>
+                        <option value="AED">AED - Dirham dos EAU</option>
                       </select>
                     </div>
                     <div class="form-field">
@@ -846,7 +851,7 @@ label.form-label:not(.required) > .text-red-500 {
                   </div>
                   <p class="field-hint mt-1" style="color:#137fec;">
                     <i class="fas fa-info-circle" style="font-size:13px;vertical-align:middle;"></i>
-                    Agregado automaticamente a partir dos valores FOB de cada adição
+                    Total declarado — deve corresponder à soma dos valores FOB das adições (validado na submissão)
                   </p>
                 </div>
                 
@@ -856,7 +861,7 @@ label.form-label:not(.required) > .text-red-500 {
                   <div class="form-grid-5">
                     <div class="form-field">
                       <label class="form-label" style="font-size:0.75rem;">Valor Seguro</label>
-                      <input type="text" inputmode="decimal" name="valor_seguro" id="valor_seguro" class="form-input calc-field moeda" placeholder="0,00" style="font-size:0.78rem; padding:5px 8px; height:34px; box-sizing:border-box;" title="Agregado automaticamente das adições" />
+                      <input type="text" inputmode="decimal" name="valor_seguro" id="valor_seguro" class="form-input calc-field moeda" placeholder="0,00" style="font-size:0.78rem; padding:5px 8px; height:34px; box-sizing:border-box;" title="Total declarado — deve corresponder à soma das adições" />
                     </div>
                     <div class="form-field">
                       <label class="form-label" style="font-size:0.75rem;">Modo de Repartição</label>
@@ -872,7 +877,13 @@ label.form-label:not(.required) > .text-red-500 {
                         <option value="AOA" selected>AOA - Kwanza</option>
                         <option value="USD">USD - Dólar Americano</option>
                         <option value="EUR">EUR - Euro</option>
+                        <option value="GBP">GBP - Libra Esterlina</option>
                         <option value="CNY">CNY - Yuan Chinês</option>
+                        <option value="JPY">JPY - Iene Japonês</option>
+                        <option value="CHF">CHF - Franco Suíço</option>
+                        <option value="ZAR">ZAR - Rand Sul-Africano</option>
+                        <option value="BRL">BRL - Real Brasileiro</option>
+                        <option value="AED">AED - Dirham dos EAU</option>
                       </select>
                     </div>
                     <div class="form-field">
@@ -886,7 +897,7 @@ label.form-label:not(.required) > .text-red-500 {
                   </div>
                   <p class="field-hint mt-1" style="color:#137fec;">
                     <i class="fas fa-info-circle" style="font-size:13px;vertical-align:middle;"></i>
-                    Agregado automaticamente a partir dos valores de seguro de cada adição
+                    Total declarado — deve corresponder à soma dos valores de seguro das adições (validado na submissão)
                   </p>
                 </div>
                 
@@ -896,7 +907,7 @@ label.form-label:not(.required) > .text-red-500 {
                   <div class="form-grid-5">
                     <div class="form-field">
                       <label class="form-label" style="font-size:0.75rem;">Valor Frete</label>
-                      <input type="text" inputmode="decimal" name="valor_frete" id="valor_frete" class="form-input calc-field moeda" placeholder="0,00" style="font-size:0.78rem; padding:5px 8px; height:34px; box-sizing:border-box;" title="Agregado automaticamente das adições" />
+                      <input type="text" inputmode="decimal" name="valor_frete" id="valor_frete" class="form-input calc-field moeda" placeholder="0,00" style="font-size:0.78rem; padding:5px 8px; height:34px; box-sizing:border-box;" title="Total declarado — deve corresponder à soma das adições" />
                     </div>
                     <div class="form-field">
                       <label class="form-label" style="font-size:0.75rem;">Modo de Repartição</label>
@@ -912,7 +923,13 @@ label.form-label:not(.required) > .text-red-500 {
                         <option value="AOA" selected>AOA - Kwanza</option>
                         <option value="USD">USD - Dólar Americano</option>
                         <option value="EUR">EUR - Euro</option>
+                        <option value="GBP">GBP - Libra Esterlina</option>
                         <option value="CNY">CNY - Yuan Chinês</option>
+                        <option value="JPY">JPY - Iene Japonês</option>
+                        <option value="CHF">CHF - Franco Suíço</option>
+                        <option value="ZAR">ZAR - Rand Sul-Africano</option>
+                        <option value="BRL">BRL - Real Brasileiro</option>
+                        <option value="AED">AED - Dirham dos EAU</option>
                       </select>
                     </div>
                     <div class="form-field">
@@ -926,7 +943,7 @@ label.form-label:not(.required) > .text-red-500 {
                   </div>
                   <p class="field-hint mt-1" style="color:#137fec;">
                     <i class="fas fa-info-circle" style="font-size:13px;vertical-align:middle;"></i>
-                    Agregado automaticamente a partir dos valores de frete de cada adição
+                    Total declarado — deve corresponder à soma dos valores de frete das adições (validado na submissão)
                   </p>
                 </div>
                 
@@ -2382,9 +2399,15 @@ function gerarHTMLAdicao(n, dados) {
                 <select name="adicao[${n}][moeda_fob]" id="moeda_fob_${n}" class="form-input" required
                   onchange="calcularAdicaoFinanceiro(${n})">
                   <option value="AOA" ${dados.moeda_fob === 'AOA' ? 'selected' : ''}>AOA - Kwanza</option>
-                  <option value="USD" ${dados.moeda_fob === 'USD' ? 'selected' : ''}>USD - Dólar</option>
+                  <option value="USD" ${dados.moeda_fob === 'USD' ? 'selected' : ''}>USD - Dólar Americano</option>
                   <option value="EUR" ${dados.moeda_fob === 'EUR' ? 'selected' : ''}>EUR - Euro</option>
-                  <option value="CNY" ${dados.moeda_fob === 'CNY' ? 'selected' : ''}>CNY - Yuan</option>
+                  <option value="GBP" ${dados.moeda_fob === 'GBP' ? 'selected' : ''}>GBP - Libra Esterlina</option>
+                  <option value="CNY" ${dados.moeda_fob === 'CNY' ? 'selected' : ''}>CNY - Yuan Chinês</option>
+                  <option value="JPY" ${dados.moeda_fob === 'JPY' ? 'selected' : ''}>JPY - Iene Japonês</option>
+                  <option value="CHF" ${dados.moeda_fob === 'CHF' ? 'selected' : ''}>CHF - Franco Suíço</option>
+                  <option value="ZAR" ${dados.moeda_fob === 'ZAR' ? 'selected' : ''}>ZAR - Rand Sul-Africano</option>
+                  <option value="BRL" ${dados.moeda_fob === 'BRL' ? 'selected' : ''}>BRL - Real Brasileiro</option>
+                  <option value="AED" ${dados.moeda_fob === 'AED' ? 'selected' : ''}>AED - Dirham dos EAU</option>
                 </select>
               </div>
               <div class="form-field">
@@ -2418,9 +2441,15 @@ function gerarHTMLAdicao(n, dados) {
                 <select name="adicao[${n}][moeda_seguro]" id="moeda_seguro_${n}" class="form-input"
                   onchange="calcularAdicaoFinanceiro(${n})">
                   <option value="AOA" ${dados.moeda_seguro === 'AOA' ? 'selected' : ''}>AOA - Kwanza</option>
-                  <option value="USD" ${dados.moeda_seguro === 'USD' ? 'selected' : ''}>USD - Dólar</option>
+                  <option value="USD" ${dados.moeda_seguro === 'USD' ? 'selected' : ''}>USD - Dólar Americano</option>
                   <option value="EUR" ${dados.moeda_seguro === 'EUR' ? 'selected' : ''}>EUR - Euro</option>
-                  <option value="CNY" ${dados.moeda_seguro === 'CNY' ? 'selected' : ''}>CNY - Yuan</option>
+                  <option value="GBP" ${dados.moeda_seguro === 'GBP' ? 'selected' : ''}>GBP - Libra Esterlina</option>
+                  <option value="CNY" ${dados.moeda_seguro === 'CNY' ? 'selected' : ''}>CNY - Yuan Chinês</option>
+                  <option value="JPY" ${dados.moeda_seguro === 'JPY' ? 'selected' : ''}>JPY - Iene Japonês</option>
+                  <option value="CHF" ${dados.moeda_seguro === 'CHF' ? 'selected' : ''}>CHF - Franco Suíço</option>
+                  <option value="ZAR" ${dados.moeda_seguro === 'ZAR' ? 'selected' : ''}>ZAR - Rand Sul-Africano</option>
+                  <option value="BRL" ${dados.moeda_seguro === 'BRL' ? 'selected' : ''}>BRL - Real Brasileiro</option>
+                  <option value="AED" ${dados.moeda_seguro === 'AED' ? 'selected' : ''}>AED - Dirham dos EAU</option>
                 </select>
               </div>
               <div class="form-field">
@@ -2454,9 +2483,15 @@ function gerarHTMLAdicao(n, dados) {
                 <select name="adicao[${n}][moeda_frete]" id="moeda_frete_${n}" class="form-input"
                   onchange="calcularAdicaoFinanceiro(${n})">
                   <option value="AOA" ${dados.moeda_frete === 'AOA' ? 'selected' : ''}>AOA - Kwanza</option>
-                  <option value="USD" ${dados.moeda_frete === 'USD' ? 'selected' : ''}>USD - Dólar</option>
+                  <option value="USD" ${dados.moeda_frete === 'USD' ? 'selected' : ''}>USD - Dólar Americano</option>
                   <option value="EUR" ${dados.moeda_frete === 'EUR' ? 'selected' : ''}>EUR - Euro</option>
-                  <option value="CNY" ${dados.moeda_frete === 'CNY' ? 'selected' : ''}>CNY - Yuan</option>
+                  <option value="GBP" ${dados.moeda_frete === 'GBP' ? 'selected' : ''}>GBP - Libra Esterlina</option>
+                  <option value="CNY" ${dados.moeda_frete === 'CNY' ? 'selected' : ''}>CNY - Yuan Chinês</option>
+                  <option value="JPY" ${dados.moeda_frete === 'JPY' ? 'selected' : ''}>JPY - Iene Japonês</option>
+                  <option value="CHF" ${dados.moeda_frete === 'CHF' ? 'selected' : ''}>CHF - Franco Suíço</option>
+                  <option value="ZAR" ${dados.moeda_frete === 'ZAR' ? 'selected' : ''}>ZAR - Rand Sul-Africano</option>
+                  <option value="BRL" ${dados.moeda_frete === 'BRL' ? 'selected' : ''}>BRL - Real Brasileiro</option>
+                  <option value="AED" ${dados.moeda_frete === 'AED' ? 'selected' : ''}>AED - Dirham dos EAU</option>
                 </select>
               </div>
               <div class="form-field">
@@ -3077,7 +3112,7 @@ async function calcularValoresConvertidos() {
     if (!inputValorKz) return 0;
     if (valor <= 0) { inputValorKz.value = window.FMTN(0); return 0; }
     const taxa = await obterCambio(moeda, idCambio);
-    if (taxa <= 0) return 0;
+    if (taxa <= 0) { inputValorKz.value = window.FMTN(0); return 0; }
     const valorKz = valor * taxa;
     inputValorKz.value = window.FMTN(valorKz);
     return valorKz;
@@ -3119,7 +3154,7 @@ async function calcularAdicaoFinanceiro(n) {
     if (!kzEl) return 0;
     if (valor <= 0) { kzEl.value = window.FMTN(0); return 0; }
     const taxa = await obterTaxa(moeda, cambioEl);
-    if (taxa <= 0) return 0;
+    if (taxa <= 0) { kzEl.value = window.FMTN(0); return 0; }
     const kz = valor * taxa;
     kzEl.value = window.FMTN(kz);
     return kz;

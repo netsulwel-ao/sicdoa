@@ -2537,19 +2537,26 @@ async function obterTaxaCambioDinamica(moeda) {
   
   // Taxas de fallback (atualizadas manualmente quando necessário)
   const taxasFallback = {
-    'USD': 850.0,  // Aproximadamente 850 KZ por USD
-    'EUR': 920.0,  // Aproximadamente 920 KZ por EUR
-    'GBP': 1050.0, // Aproximadamente 1050 KZ por GBP
-    'BRL': 160.0,  // Aproximadamente 160 KZ por BRL
-    'ZAR': 45.0    // Aproximadamente 45 KZ por ZAR
+    'USD': 920.25,   // Aproximadamente 920 KZ por USD
+    'EUR': 989.84,   // Aproximadamente 990 KZ por EUR
+    'GBP': 1185.15,  // Aproximadamente 1185 KZ por GBP
+    'CNY': 137.53,   // Aproximadamente 138 KZ por CNY
+    'JPY': 5.68,     // Aproximadamente 5,7 KZ por JPY
+    'CHF': 1063.63,  // Aproximadamente 1064 KZ por CHF
+    'ZAR': 52.33,    // Aproximadamente 52 KZ por ZAR
+    'BRL': 159.43,   // Aproximadamente 159 KZ por BRL
+    'AED': 250.58    // Aproximadamente 251 KZ por AED
   };
   
   try {
-    const response = await fetch(`https://api-sic-fields.netsulwel.tech/converter-moeda?valor=1&de=${moeda}&para=AOA`);
+    // Fonte em tempo real: @fawazahmed0/currency-api (via jsDelivr)
+    // Inclui o Kwanza (AOA), que o Frankfurter/BCE não disponibiliza.
+    const codigo = moeda.toLowerCase();
+    const response = await fetch(`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${codigo}.json`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     
     const data = await response.json();
-    const taxa = data.taxa_cambio || 0;
+    const taxa = (data[codigo] || {}).aoa || 0;
     
     if (taxa > 0) {
       // Salvar no cache
@@ -2561,7 +2568,7 @@ async function obterTaxaCambioDinamica(moeda) {
       console.log(`Taxa de câmbio obtida via API: ${moeda} → AOA = ${taxa}`);
       return taxa;
     } else {
-      throw new Error('Taxa inválida da API');
+      throw new Error('Taxa AOA inválida da API');
     }
   } catch (error) {
     console.warn(`API de câmbio falhou para ${moeda}, usando fallback:`, error);
