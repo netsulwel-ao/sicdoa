@@ -1294,9 +1294,9 @@ def banca_criar_view(request):
         if not nif_valido(dados['nif']):
             return _render({'erro': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'})
 
-        # Verificar se NIF já existe no sistema
-        if nif_ja_existe(dados['nif']):
-            return _render({'erro': 'Já existe um registo no sistema com este NIF.'})
+        # O NIF da banca é verificado apenas contra outras bancas existentes
+        if Banca.objects.filter(nif__iexact=dados['nif']).exists():
+            return _render({'erro': 'Já existe uma banca com este NIF.'})
 
         # Verificar se email já existe no sistema
         if dados['email'] and email_ja_existe(dados['email']):
@@ -1364,9 +1364,9 @@ def banca_editar_view(request):
         if not nif_valido(dados['nif']):
             return _render({'erro': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'})
 
-        # Verificar se NIF já existe no sistema (excluindo atual)
-        if nif_ja_existe(dados['nif'], exclude_model=Banca, exclude_pk=banca.pk):
-            return _render({'erro': 'Já existe um registo no sistema com este NIF.'})
+        # O NIF da banca é verificado apenas contra outras bancas existentes
+        if Banca.objects.filter(nif__iexact=dados['nif']).exclude(pk=banca.pk).exists():
+            return _render({'erro': 'Já existe uma banca com este NIF.'})
 
         # Verificar se email já existe no sistema (excluindo atual)
         if dados['email'] and email_ja_existe(dados['email'], exclude_model=Banca, exclude_pk=banca.pk):
