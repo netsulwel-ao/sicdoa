@@ -2953,6 +2953,9 @@ def fatura_eletronica_configuracao(request):
         ),
         'active_menu': 'Financeiro',
         'active_sub': 'fatura_eletronica_config',
+        # Esta página é a exceção no módulo financeiro: só o Administrador/
+        # Super Administrador acede e tem de poder gravar a configuração.
+        'pode_escrever': True,
     })
     return render(request, 'financeiro/fatura_eletronica_configuracao.html', context)
 
