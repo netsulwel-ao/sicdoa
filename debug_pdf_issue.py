@@ -11,6 +11,7 @@ from datetime import datetime
 from decimal import Decimal
 import io
 
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
