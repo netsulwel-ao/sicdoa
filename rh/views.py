@@ -1298,9 +1298,9 @@ def banca_criar_view(request):
         if Banca.objects.filter(nif__iexact=dados['nif']).exists():
             return _render({'erro': 'Já existe uma banca com este NIF.'})
 
-        # Verificar se email já existe no sistema
-        if dados['email'] and email_ja_existe(dados['email']):
-            return _render({'erro': 'Este email já está registado no sistema.'})
+        # O email da banca é verificado apenas contra outras bancas existentes
+        if dados['email'] and Banca.objects.filter(email__iexact=dados['email']).exists():
+            return _render({'erro': 'Já existe uma banca com este email.'})
 
         banca = Banca(usuario_id=uid, **dados)
         banca.dados_bancarios_json = json.dumps(bancos_lista, ensure_ascii=False)
@@ -1368,9 +1368,9 @@ def banca_editar_view(request):
         if Banca.objects.filter(nif__iexact=dados['nif']).exclude(pk=banca.pk).exists():
             return _render({'erro': 'Já existe uma banca com este NIF.'})
 
-        # Verificar se email já existe no sistema (excluindo atual)
-        if dados['email'] and email_ja_existe(dados['email'], exclude_model=Banca, exclude_pk=banca.pk):
-            return _render({'erro': 'Este email já está registado no sistema.'})
+        # O email da banca é verificado apenas contra outras bancas existentes
+        if dados['email'] and Banca.objects.filter(email__iexact=dados['email']).exclude(pk=banca.pk).exists():
+            return _render({'erro': 'Já existe uma banca com este email.'})
 
         for k, v in dados.items():
             setattr(banca, k, v)
