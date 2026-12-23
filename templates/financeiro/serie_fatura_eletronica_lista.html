@@ -16,10 +16,12 @@
         </p>
       </div>
       <div class="flex gap-2">
+        {% if papel == 'Administrador' or papel == 'Super Administrador' %}
         <a href="{% url 'financeiro:fatura_eletronica_configuracao' %}"
            class="px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center gap-2 text-sm">
           <i class="fas fa-gear"></i> Configuração AGT
         </a>
+        {% endif %}
         {% if pode_escrever %}
         <a href="{% url 'financeiro:serie_fatura_eletronica_criar' %}"
            class="px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors shadow-sm flex items-center gap-2 text-sm">

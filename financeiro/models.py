@@ -377,13 +377,16 @@ class ConfiguracaoAGT(models.Model):
 
     @classmethod
     def obter(cls, banca_id=None):
-        """Devolve a configuração activa para a banca (ou a global)."""
-        qs = cls.objects.filter(ativo=True)
-        if banca_id:
-            cfg = qs.filter(banca_id=banca_id).order_by('-atualizado_em').first()
-            if cfg:
-                return cfg
-        return qs.filter(banca__isnull=True).order_by('-atualizado_em').first()
+        """Devolve a configuração global activa (única para todo o sistema).
+
+        A configuração AGT é definida centralmente pelo Administrador/Super
+        Administrador e aplica-se a todas as bancas. O parâmetro ``banca_id``
+        é aceite por compatibilidade e ignorado.
+        """
+        return (
+            cls.objects.filter(ativo=True, banca__isnull=True)
+            .order_by('-atualizado_em').first()
+        )
 
     def __str__(self):
         return f"Configuração AGT ({self.get_ambiente_display()}) — {self.tax_registration_number or 'sem NIF'}"

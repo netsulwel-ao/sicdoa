@@ -260,14 +260,8 @@ BREVO_SENDER_EMAIL = os.environ.get('BREVO_SENDER_EMAIL', os.environ.get('EMAIL_
 SITE_URL = os.environ.get('SITE_URL', 'https://sicdoa.cdoangola.co.ao').rstrip('/')
 
 # ── Faturação Eletrónica (AGT) ─────────────────────────────────────
-# Portal do Parceiro (homologação): https://portaldoparceiro.hml.minfin.gov.ao
-AGT_API_HML_URL = os.environ.get(
-    'AGT_API_HML_URL', 'https://portaldoparceiro.hml.minfin.gov.ao'
-).rstrip('/')
-AGT_API_SUBMIT_URL = os.environ.get(
-    'AGT_API_SUBMIT_URL',
-    f'{AGT_API_HML_URL}/api/fatura-electronica/submit/',
-)
+# Os endpoints dos serviços (registarFactura/obterEstado/solicitarSerie) são
+# definidos por ambiente no modelo ConfiguracaoAGT (homologação/produção).
 AGT_TIMEOUT = int(os.environ.get('AGT_TIMEOUT', '30'))
 # URL pública registada no Portal do Parceiro e usada como callback por omissão.
 AGT_CALLBACK_URL = os.environ.get(

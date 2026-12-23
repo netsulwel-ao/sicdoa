@@ -2914,24 +2914,28 @@ def _resolver_banca_id(request):
 
 @requer_sessao_ativa
 def fatura_eletronica_configuracao(request):
-    """Edita a configuração da integração AGT da banca (ou a global)."""
-    banca_id = _resolver_banca_id(request)
-    if banca_id:
-        config = (
-            ConfiguracaoAGT.objects.filter(banca_id=banca_id)
-            .order_by('-atualizado_em').first()
+    """Edita a configuração global da integração AGT.
+
+    A configuração é única para todo o sistema e só pode ser alterada por
+    Administradores e Super Administradores.
+    """
+    if not _user_tem_acesso_total(request):
+        messages.error(
+            request,
+            'Apenas o Administrador ou Super Administrador pode configurar a integração AGT.',
         )
-    else:
-        config = (
-            ConfiguracaoAGT.objects.filter(banca__isnull=True)
-            .order_by('-atualizado_em').first()
-        )
+        return redirect('financeiro:fatura_eletronica_lista')
+
+    config = (
+        ConfiguracaoAGT.objects.filter(banca__isnull=True)
+        .order_by('-atualizado_em').first()
+    )
 
     if request.method == 'POST':
         form = ConfiguracaoAGTForm(request.POST, instance=config, request=request)
         if form.is_valid():
             obj = form.save(commit=False)
-            obj.banca_id = banca_id
+            obj.banca_id = None
             obj.save()
             messages.success(request, 'Configuração AGT guardada com sucesso.')
             return redirect('financeiro:fatura_eletronica_configuracao')

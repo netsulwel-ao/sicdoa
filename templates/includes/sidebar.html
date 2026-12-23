@@ -399,6 +399,16 @@
     {% endif %}
     {% endif %}
 
+    {# ── Configuração AGT (apenas Administrador/Super Administrador) ──────── #}
+    {% if papel == 'Administrador' or papel == 'Super Administrador' %}
+    <a href="{% url 'financeiro:fatura_eletronica_configuracao' %}"
+       class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors
+              {% if active == 'Financeiro' and sub == 'fatura_eletronica_config' %}bg-primary/15 text-primary font-semibold{% else %}text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800{% endif %}">
+      <i class="fas fa-gear"></i>
+      <span class="text-sm font-medium">Configuração AGT</span>
+    </a>
+    {% endif %}
+
     {# ── Manual do Utilizador ─────────────────────────────────────────────── #}
     {% if papel == 'Administrador' or papel == 'Super Administrador' or papel == 'Despachante Oficial' %}
     <a href="{% url 'manual_utilizador' %}"
