@@ -1877,7 +1877,7 @@ def criar_cliente_rapido(request):
         if not nif_valido(nif):
             return JsonResponse({'error': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'}, status=400)
 
-        if nif_ja_existe(nif):
+        if nif_ja_existe(nif, Cliente):
             return JsonResponse({'error': 'Já existe um registo no sistema com este NIF'}, status=400)
 
         if email and email_ja_existe(email):

@@ -1275,7 +1275,7 @@ def banca_central_criar_view(request):
         if not nif_valido(dados['nif']):
             return _render({'erro': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'})
 
-        if nif_ja_existe(dados['nif']):
+        if nif_ja_existe(dados['nif'], BancaCentral):
             return _render({'erro': 'Já existe um registo no sistema com este NIF.'})
 
         banca = BancaCentral(**dados)
@@ -1342,7 +1342,7 @@ def banca_central_editar_view(request):
         if not nif_valido(dados['nif']):
             return _render({'erro': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'})
 
-        if nif_ja_existe(dados['nif'], exclude_model=BancaCentral, exclude_pk=banca.pk):
+        if nif_ja_existe(dados['nif'], BancaCentral, exclude_pk=banca.pk):
             return _render({'erro': 'Já existe um registo no sistema com este NIF.'})
 
         for k, v in dados.items():

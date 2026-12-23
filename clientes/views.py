@@ -125,7 +125,7 @@ def criar_cliente(request):
                 return render(request, 'clientes/form.html', context)
 
             # Verificar se NIF já existe no sistema
-            if nif_ja_existe(nif):
+            if nif_ja_existe(nif, Cliente):
                 messages.error(request, 'Já existe um registo no sistema com este NIF.')
                 context = _ctx(request, 'criar', {
                     'form_data': request.POST
@@ -210,7 +210,7 @@ def editar_cliente(request, pk):
                 return render(request, 'clientes/form.html', context)
 
             # Verificar se NIF já existe no sistema (exceto para este cliente)
-            if nif_ja_existe(nif, exclude_model=Cliente, exclude_pk=pk):
+            if nif_ja_existe(nif, Cliente, exclude_pk=pk):
                 messages.error(request, 'Já existe um registo no sistema com este NIF.')
                 context = _ctx(request, 'editar', {
                     'cliente': cliente,

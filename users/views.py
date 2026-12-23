@@ -1557,7 +1557,7 @@ def meu_perfil_guardar(request):
         if nif and not nif_valido(nif):
             messages.error(request, "NIF inválido. Use apenas letras e números (máximo 18 caracteres).")
             return redirect("meu_perfil")
-        elif nif and nif_ja_existe(nif, exclude_model=Usuario, exclude_pk=usuario.id):
+        elif nif and nif_ja_existe(nif, Usuario, exclude_pk=usuario.id):
             messages.error(request, "Já existe um registo no sistema com este NIF.")
             return redirect("meu_perfil")
         if Usuario.objects.filter(email=email).exclude(id=usuario.id).exists():

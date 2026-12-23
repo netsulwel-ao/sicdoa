@@ -4603,7 +4603,7 @@ def utilizador_novo_view(request):
 
         if nif and not nif_valido(nif):
             erros['nif'] = 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'
-        elif nif and nif_ja_existe(nif):
+        elif nif and nif_ja_existe(nif, Usuario):
             erros['nif'] = 'Já existe um utilizador/registo no sistema com este NIF.'
 
         if not erros:
@@ -4706,7 +4706,7 @@ def utilizador_editar_view(request, usuario_id):
 
         if nif and not nif_valido(nif):
             erros['nif'] = 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'
-        elif nif and nif_ja_existe(nif, exclude_model=Usuario, exclude_pk=user_obj.pk):
+        elif nif and nif_ja_existe(nif, Usuario, exclude_pk=user_obj.pk):
             erros['nif'] = 'Já existe um utilizador/registo no sistema com este NIF.'
 
         if not erros:
@@ -4963,7 +4963,7 @@ def api_utilizador_criar(request):
 
     if nif and not nif_valido(nif):
         return JsonResponse({'erro': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'}, status=400)
-    if nif and nif_ja_existe(nif):
+    if nif and nif_ja_existe(nif, Usuario):
         return JsonResponse({'erro': 'Já existe um utilizador/registo no sistema com este NIF.'}, status=400)
 
     # Definir papel baseado no tipo

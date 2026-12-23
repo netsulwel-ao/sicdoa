@@ -500,7 +500,7 @@ def _criar_colaborador_responsavel(request, banca, filial):
     if nif_gestor and not nif_valido(nif_gestor):
         return None, 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'
 
-    if nif_gestor and nif_ja_existe(nif_gestor):
+    if nif_gestor and nif_ja_existe(nif_gestor, Colaborador):
         return None, 'Já existe um registo no sistema com este NIF.'
 
     senha_gerada = None
@@ -1295,7 +1295,7 @@ def banca_criar_view(request):
             return _render({'erro': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'})
 
         # O NIF da banca é verificado apenas contra outras bancas existentes
-        if Banca.objects.filter(nif__iexact=dados['nif']).exists():
+        if nif_ja_existe(dados['nif'], Banca):
             return _render({'erro': 'Já existe uma banca com este NIF.'})
 
         # O email da banca é verificado apenas contra outras bancas existentes
@@ -1365,7 +1365,7 @@ def banca_editar_view(request):
             return _render({'erro': 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).'})
 
         # O NIF da banca é verificado apenas contra outras bancas existentes
-        if Banca.objects.filter(nif__iexact=dados['nif']).exclude(pk=banca.pk).exists():
+        if nif_ja_existe(dados['nif'], Banca, exclude_pk=banca.pk):
             return _render({'erro': 'Já existe uma banca com este NIF.'})
 
         # O email da banca é verificado apenas contra outras bancas existentes
@@ -1924,7 +1924,7 @@ def colaborador_novo_view(request):
         if nif_colaborador and not nif_valido(nif_colaborador):
             messages.error(request, 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).')
             return _render()
-        elif nif_colaborador and nif_ja_existe(nif_colaborador):
+        elif nif_colaborador and nif_ja_existe(nif_colaborador, Colaborador):
             messages.error(request, 'Já existe um registo no sistema com este NIF.')
             return _render()
 
@@ -2154,7 +2154,7 @@ def colaborador_editar_view(request, pk):
         if col.nif and not nif_valido(col.nif):
             messages.error(request, 'NIF inválido. Use apenas letras e números (máximo 18 caracteres).')
             return _render()
-        elif col.nif and nif_ja_existe(col.nif, exclude_model=Colaborador, exclude_pk=col.pk):
+        elif col.nif and nif_ja_existe(col.nif, Colaborador, exclude_pk=col.pk):
             messages.error(request, 'Já existe um registo no sistema com este NIF.')
             return _render()
         col.genero = request.POST.get('genero', '')
